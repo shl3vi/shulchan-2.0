@@ -178,10 +178,16 @@ test("public pages, config and the join page answer", async () => {
   assert.equal(config.status, 200);
   assert.equal(typeof config.json, "object");
 
-  const joinPage = await call("/join?game=ABC234&password=123456", { headers: { "accept-language": "he-IL,he;q=0.9" } });
+  // The password travels after the "#", so the server never sees it, and the page reads it in the browser.
+  const joinPage = await call("/join?game=ABC234", { headers: { "accept-language": "he-IL,he;q=0.9" } });
   assert.equal(joinPage.status, 200);
   assert.match(joinPage.text, /lang="he" dir="rtl"/);
-  assert.match(joinPage.text, /shulchan:\/\/join\?game=ABC234&amp;password=123456/);
+  assert.match(joinPage.text, /shulchan:\/\/join\?game=ABC234/);
+  assert.match(joinPage.text, /location\.hash/);
+  // A link from before the change is moved to the new shape once.
+  const old = await call("/join?game=ABC234&password=123456", { redirect: "manual" });
+  assert.equal(old.status, 302);
+  assert.equal(old.headers.get("location"), "/join?game=ABC234#password=123456");
   const injected = await call(`/join?game=${encodeURIComponent("\"><script>alert(1)</script>")}`);
   assert.doesNotMatch(injected.text, /<script>alert\(1\)<\/script>/);
 });

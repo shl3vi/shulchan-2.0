@@ -124,11 +124,6 @@ app.get("/health", async (_req, res) => {
   const ok = redisOk && postgresOk;
   res.status(ok ? 200 : 503).json({ ok, redis: redisOk, postgres: postgresOk, ...engines });
 });
-/** This server's own address as the browser sees it, behind Railway's proxy. */
-function publicOrigin(req: Request) {
-  return `${req.protocol}://${req.get("host") ?? "loochka.com"}`;
-}
-
 function escapeHtml(value: string) {
   return value.replace(/[&<>"']/g, (char: string) => {
     const escaped: Record<string, string> = { "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" };
@@ -153,16 +148,21 @@ function joinLocale(req: Request) {
   return "en" as const;
 }
 
+/**
+ * The share link is /join?game=ABC123#password=123456. The password sits after the "#", which a browser
+ * never sends to a server, so it stays out of every request log. This page reads it in the browser and
+ * hands it to the app, or to the browser version.
+ */
 app.get("/join", (req, res) => {
-  const game = String(req.query.game ?? "");
-  const password = String(req.query.password ?? "");
-  const query = new URLSearchParams({ game, password }).toString();
-  const appUrl = `${APP_SCHEME}://join?${query}`;
+  const game = /^[A-Za-z0-9-]{1,64}$/.test(String(req.query.game ?? "")) ? String(req.query.game) : "";
+  // A link from before the password moved behind the "#". Moved there once, so the next copy of it is clean.
+  if (typeof req.query.password === "string" && req.query.password) {
+    res.redirect(302, `/join?${new URLSearchParams({ game })}#${new URLSearchParams({ password: req.query.password })}`);
+    return;
+  }
+  const appUrl = `${APP_SCHEME}://join?${new URLSearchParams({ game })}`;
   // The web build serves guests who do not have the app. Without it, the link only tries the app.
-  const webUrl = webBuild ? `/play/join?${query}` : "";
-  // Chrome on Android opens the fallback itself when the app is not installed.
-  const fallback = webUrl ? `S.browser_fallback_url=${encodeURIComponent(new URL(webUrl, publicOrigin(req)).toString())};` : "";
-  const intentUrl = `intent://join?${query}#Intent;scheme=${APP_SCHEME};package=com.loochka;${fallback}end`;
+  const webBase = webBuild ? "/play/join" : "";
   const lang = joinLocale(req);
   const copy = JOIN_COPY[lang];
   const dir = lang === "he" || lang === "ar" ? "rtl" : "ltr";
@@ -186,16 +186,25 @@ app.get("/join", (req, res) => {
 <body>
 <p>${escapeHtml(copy.opening)}</p>
 <p><a id="open" href="${href}">${escapeHtml(copy.sit)}</a></p>
-${webUrl ? `<p><a class="web" href="${escapeHtml(webUrl)}">${escapeHtml(copy.browser)}</a></p>` : ""}
+${webBase ? `<p><a id="web" class="web" href="${escapeHtml(`${webBase}?${new URLSearchParams({ game })}`)}">${escapeHtml(copy.browser)}</a></p>` : ""}
 <script>
-  var app = ${JSON.stringify(appUrl)};
-  var intent = ${JSON.stringify(intentUrl)};
-  var web = ${JSON.stringify(webUrl)};
+  var game = ${JSON.stringify(game)};
+  var scheme = ${JSON.stringify(APP_SCHEME)};
+  var webBase = ${JSON.stringify(webBase)};
+  var password = new URLSearchParams(location.hash.slice(1)).get("password") || "";
+  var query = "game=" + encodeURIComponent(game) + (password ? "&password=" + encodeURIComponent(password) : "");
+  var app = scheme + "://join?" + query;
+  var web = webBase ? webBase + "?game=" + encodeURIComponent(game) + (password ? "#password=" + encodeURIComponent(password) : "") : "";
+  // Chrome on Android opens the fallback itself when the app is not installed.
+  var fallback = web ? "S.browser_fallback_url=" + encodeURIComponent(location.origin + web) + ";" : "";
+  var intent = "intent://join?" + query + "#Intent;scheme=" + scheme + ";package=com.loochka;" + fallback + "end";
+  var webLink = document.getElementById("web");
+  if (webLink) webLink.href = web;
   var ua = navigator.userAgent;
   var android = /Android/i.test(ua);
   var ios = /iPhone|iPad|iPod/i.test(ua) || (/Macintosh/i.test(ua) && navigator.maxTouchPoints > 1);
   var open = document.getElementById("open");
-  if (android) open.href = intent;
+  open.href = android ? intent : app;
   if (android) {
     location.replace(intent);
   } else if (ios) {

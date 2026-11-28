@@ -49,6 +49,11 @@ export async function deleteHostSessions(email: string, token: string) {
   await pool.query("DELETE FROM host_sessions WHERE email = $1 OR token_hash = $2", [email, hashToken(token)]);
 }
 
+/** Signs out this one device. */
+export async function deleteHostSession(token: string) {
+  await pool.query("DELETE FROM host_sessions WHERE token_hash = $1", [hashToken(token)]);
+}
+
 export async function purgeExpiredSessions() {
   await pool.query("DELETE FROM host_sessions WHERE expires_at < now()");
 }

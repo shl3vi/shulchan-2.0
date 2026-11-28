@@ -96,14 +96,15 @@ test("/auth/session refuses a malformed body", async () => {
 
 test("Apple sign-in refuses a malformed identity token without calling Apple", async () => {
   assert.equal((await call("/auth/apple", { body: {} })).status, 400);
-  assert.equal((await call("/auth/apple", { body: { identityToken: "not-a-jwt-but-long-enough" } })).status, 401);
+  const nonce = randomBytes(32).toString("hex");
+  assert.equal((await call("/auth/apple", { body: { identityToken: "not-a-jwt-but-long-enough", nonce } })).status, 401);
   const encode = (value: object) => Buffer.from(JSON.stringify(value)).toString("base64url");
   const wrongIssuer = `${encode({ alg: "RS256", kid: "k" })}.${encode({ iss: "https://evil.example", aud: "com.loochka", sub: "x", exp: 9e9 })}.c2ln`;
-  assert.equal((await call("/auth/apple", { body: { identityToken: wrongIssuer } })).status, 401);
+  assert.equal((await call("/auth/apple", { body: { identityToken: wrongIssuer, nonce } })).status, 401);
   const expired = `${encode({ alg: "RS256", kid: "k" })}.${encode({ iss: "https://appleid.apple.com", aud: "com.loochka", sub: "x", exp: 1 })}.c2ln`;
-  assert.equal((await call("/auth/apple", { body: { identityToken: expired } })).status, 401);
+  assert.equal((await call("/auth/apple", { body: { identityToken: expired, nonce } })).status, 401);
   const noneAlg = `${encode({ alg: "none" })}.${encode({ iss: "https://appleid.apple.com", aud: "com.loochka", sub: "x", exp: 9e9 })}.`;
-  assert.equal((await call("/auth/apple", { body: { identityToken: noneAlg } })).status, 401);
+  assert.equal((await call("/auth/apple", { body: { identityToken: noneAlg, nonce } })).status, 401);
 });
 
 test("deleting the account signs the host out and closes their tables", async () => {
@@ -133,4 +134,29 @@ test("a sign-in is kept in Postgres for 30 days, as a hash of the token, and not
   assert.ok(Number(rows.rows[0]?.days) > 29.9 && Number(rows.rows[0]?.days) <= 30);
   const none = await db.query("SELECT 1 FROM host_sessions WHERE token_hash = $1", [token]);
   assert.equal(none.rowCount, 0);
+});
+
+test("Apple sign-in needs the nonce whose hash Apple wrote into the token", async () => {
+  const encode = (value: object) => Buffer.from(JSON.stringify(value)).toString("base64url");
+  const nonce = randomBytes(32).toString("hex");
+  const token = (claims: object) => `${encode({ alg: "RS256", kid: "k" })}.${encode({ iss: "https://appleid.apple.com", aud: "com.loochka", sub: "x", exp: 9e9, ...claims })}.c2ln`;
+  // No nonce at all is refused before the token is read.
+  assert.equal((await call("/auth/apple", { body: { identityToken: token({}) } })).status, 400);
+  // A token caught on the way, sent with a nonce of the thief's own, does not match.
+  const other = createHash("sha256").update(randomBytes(32).toString("hex")).digest("hex");
+  const replayed = await call("/auth/apple", { body: { identityToken: token({ nonce: other }), nonce } });
+  assert.equal(replayed.status, 401);
+  assert.equal(replayed.json.code, "apple-refused");
+});
+
+test("logging out ends this device's sign-in on the server, and only this one", async () => {
+  const phone = await signedInHost("two-phones@example.com");
+  const tablet = await signedInHost("two-phones@example.com");
+  const out = await call("/auth/logout", { method: "POST", headers: phone.auth });
+  assert.equal(out.status, 200);
+  assert.equal((await call("/auth/host", { headers: phone.auth })).status, 401);
+  assert.equal((await call("/auth/host", { headers: tablet.auth })).status, 200);
+  // Logging out twice, or without a token, still answers ok.
+  assert.equal((await call("/auth/logout", { method: "POST", headers: phone.auth })).status, 200);
+  assert.equal((await call("/auth/logout", { method: "POST" })).status, 200);
 });

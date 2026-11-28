@@ -122,11 +122,11 @@ export function CopyField({ label, value }: { label: string; value: string }) {
 
 /** Shares the table's join link, with its password when this player can see it. */
 export function shareTable(gameId: string, password?: string) {
-  const link = `${API_URL}/join?${new URLSearchParams({ game: gameId, ...(password ? { password } : {}) })}`;
+  // The password goes after the "#": a browser never sends that part to a server, so no request log holds it.
+  const link = `${API_URL}/join?${new URLSearchParams({ game: gameId })}${password ? `#${new URLSearchParams({ password })}` : ""}`;
   Share.share({ message: t("shareMessage", { link }) });
 }
 
-/** Refusals every table can show, in the player's language, by the server's code. Anything else is shown as sent. */
 /**
  * What the error banner says. A server error is translated by its code, the game's own codes first;
  * one without a code is a message the app wrote itself, already in the player's language.

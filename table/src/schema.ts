@@ -36,6 +36,8 @@ export const sessionBody = z.object({
 
 export const appleBody = z.object({
   identityToken: z.string().min(20).max(8000),
+  /** The value whose SHA-256 the app gave Apple. Apple wrote that hash into the identity token. */
+  nonce: z.string().regex(/^[a-f0-9]{64}$/),
   authorizationCode: z.string().min(1).max(2000).optional(),
   name: z.string().trim().min(1).max(80).optional(),
 }).strict();

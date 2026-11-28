@@ -19,14 +19,21 @@ function normalizeCode(code: string) {
   return trimmed.includes("-") ? trimmed : trimmed.toUpperCase();
 }
 
+/** In the browser the share link carries the password after the "#", which the router does not read. */
+function passwordInHash() {
+  if (!isWeb || typeof location === "undefined") return undefined;
+  return new URLSearchParams(location.hash.slice(1)).get("password") ?? undefined;
+}
+
 export default function JoinScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const session = useGameSession();
   const params = useLocalSearchParams<{ game?: string; password?: string }>();
-  const invite = typeof params.game === "string" && typeof params.password === "string" && params.game && params.password;
+  const [linkPassword] = useState(() => (typeof params.password === "string" ? params.password : passwordInHash()));
+  const invite = typeof params.game === "string" && typeof linkPassword === "string" && params.game && linkPassword;
   const [game, setGame] = useState(typeof params.game === "string" ? params.game : "");
-  const [password, setPassword] = useState(typeof params.password === "string" ? params.password : "");
+  const [password, setPassword] = useState(linkPassword ?? "");
   const [name, setName] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);

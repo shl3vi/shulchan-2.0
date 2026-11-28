@@ -2,7 +2,7 @@ import { REFUSAL } from "./errors.js";
 import { createHash, createPrivateKey, createPublicKey, randomBytes, sign, timingSafeEqual, verify } from "node:crypto";
 import { Router, type Request, type Response } from "express";
 import { appleBody, readSchema, sessionBody } from "./schema.js";
-import { deleteAppleAccountRecord, readAppleAccount, readHostSession, saveAppleAccount, saveHostSession, type Host } from "./signIns.js";
+import { deleteAppleAccountRecord, deleteHostSession, readAppleAccount, readHostSession, saveAppleAccount, saveHostSession, type Host } from "./signIns.js";
 import { deleteHostAccount, redis } from "./store.js";
 
 export const APP_SCHEME = "shulchan";
@@ -369,7 +369,7 @@ authRouter.post("/auth/apple", async (req, res) => {
     return;
   }
   let header: { kid?: string; alg?: string };
-  let claims: { iss?: string; aud?: string | string[]; exp?: number; sub?: string; email?: string; email_verified?: boolean | string };
+  let claims: { iss?: string; aud?: string | string[]; exp?: number; sub?: string; email?: string; email_verified?: boolean | string; nonce?: string };
   try {
     header = JSON.parse(Buffer.from(parts[0], "base64url").toString()) as typeof header;
     claims = JSON.parse(Buffer.from(parts[1], "base64url").toString()) as typeof claims;
@@ -380,6 +380,13 @@ authRouter.post("/auth/apple", async (req, res) => {
   const audiences = new Set(appleAudiences());
   const aud = Array.isArray(claims.aud) ? claims.aud : [claims.aud ?? ""];
   if (header.alg !== "RS256" || claims.iss !== "https://appleid.apple.com" || !claims.sub || !aud.some((value) => audiences.has(value)) || (claims.exp ?? 0) * 1000 < Date.now()) {
+    res.status(401).json({ error: "Apple did not confirm this sign-in", code: REFUSAL.appleRefused });
+    return;
+  }
+  // Only the phone that asked Apple knows the value behind the hash, so a token caught on the way cannot be replayed.
+  const nonceHash = Buffer.from(createHash("sha256").update(body.nonce).digest("hex"));
+  const claimed = Buffer.from(claims.nonce ?? "");
+  if (claimed.length !== nonceHash.length || !timingSafeEqual(claimed, nonceHash)) {
     res.status(401).json({ error: "Apple did not confirm this sign-in", code: REFUSAL.appleRefused });
     return;
   }
@@ -447,6 +454,14 @@ authRouter.delete("/auth/account", async (req, res) => {
   const token = header?.startsWith("Bearer ") ? header.slice(7) : "";
   await deleteAppleAccount(host.sub);
   await deleteHostAccount(host.email, token);
+  res.json({ ok: true });
+});
+
+/** Log out: this device's sign-in stops working on the server too, not only on the phone. Always answers ok. */
+authRouter.post("/auth/logout", async (req, res) => {
+  const header = req.get("authorization");
+  const token = header?.startsWith("Bearer ") ? header.slice(7) : "";
+  if (token) await deleteHostSession(token);
   res.json({ ok: true });
 });
 

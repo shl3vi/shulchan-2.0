@@ -8,7 +8,7 @@ import * as WebBrowser from "expo-web-browser";
 import { StatusBar } from "expo-status-bar";
 import { Redirect, useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { hostSession, isWeb, redeemHostCode, signInUrl, signInWithApple } from "@/game/api";
+import { appleNonce, endHostSession, hostSession, isWeb, redeemHostCode, signInUrl, signInWithApple } from "@/game/api";
 import { useGameSession } from "@/game/GameSession";
 import { loadHost, saveHost, type Host } from "@/game/hostStore";
 import { nameProblem, playerName } from "@/game/name";
@@ -141,15 +141,17 @@ function AppHome() {
     setError(null);
     setBusy(true);
     try {
+      const nonce = await appleNonce();
       const credential = await AppleAuthentication.signInAsync({
         requestedScopes: [
           AppleAuthentication.AppleAuthenticationScope.FULL_NAME,
           AppleAuthentication.AppleAuthenticationScope.EMAIL,
         ],
+        nonce: nonce.hashed,
       });
       if (!credential.identityToken) throw new Error(t("serverUnreachable"));
       const given = [credential.fullName?.givenName, credential.fullName?.familyName].filter(Boolean).join(" ");
-      const next = await signInWithApple(credential.identityToken, given || undefined, credential.authorizationCode ?? undefined);
+      const next = await signInWithApple(credential.identityToken, nonce.value, given || undefined, credential.authorizationCode ?? undefined);
       setHost(next);
       await saveHost(next);
     } catch (cause) {
@@ -161,6 +163,7 @@ function AppHome() {
   }
 
   async function logout() {
+    if (host) void endHostSession(host.token);
     setHost(null);
     setCreating(false);
     setKind(null);

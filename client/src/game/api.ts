@@ -43,15 +43,26 @@ export async function signInUrl(back: string) {
   return `${API_URL}/auth/google?${new URLSearchParams({ return: back, challenge })}`;
 }
 
-/** The redirect carries a one-time code. Two screens can redeem the same code; only one request is sent. */
-export function signInWithApple(identityToken: string, name?: string, authorizationCode?: string) {
+/**
+ * A one-time value for Apple sign-in. Apple gets its hash and writes that into the identity token; the
+ * server gets the value itself and checks the two match. A token caught on the way is useless without it.
+ */
+export async function appleNonce() {
+  const value = Array.from(Crypto.getRandomBytes(32), (byte) => byte.toString(16).padStart(2, "0")).join("");
+  const hashed = await Crypto.digestStringAsync(Crypto.CryptoDigestAlgorithm.SHA256, value);
+  return { value, hashed };
+}
+
+export function signInWithApple(identityToken: string, nonce: string, name?: string, authorizationCode?: string) {
   return post<{ token: string; email: string; name?: string }>("/auth/apple", {
     identityToken,
+    nonce,
     ...(authorizationCode ? { authorizationCode } : {}),
     ...(name ? { name } : {}),
   });
 }
 
+/** The redirect carries a one-time code. Two screens can redeem the same code; only one request is sent. */
 export function redeemHostCode(code: string) {
   const existing = pendingCodes.get(code);
   if (existing) return existing;
@@ -87,6 +98,15 @@ export async function hostSession(token: string): Promise<{ name?: string } | fa
     return null;
   } catch {
     return null;
+  }
+}
+
+/** Ends this device's sign-in on the server. The phone forgets it either way, so a failure here is ignored. */
+export async function endHostSession(token: string) {
+  try {
+    await fetch(`${API_URL}/auth/logout`, { method: "POST", headers: { authorization: `Bearer ${token}` } });
+  } catch {
+    // Offline: the sign-in still runs out on its own after 30 days without use.
   }
 }
 
