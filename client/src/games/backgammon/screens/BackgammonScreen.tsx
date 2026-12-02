@@ -1,19 +1,19 @@
-import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from "react";
+import { useState } from "react";
 import { Modal, Pressable, StyleSheet, Text, View } from "react-native";
 import { StatusBar } from "expo-status-bar";
 import { useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTableAdAllowed } from "@/ads/placement";
-import { useGameSession } from "@/game/GameSession";
 import { SeatSafety } from "@/game/SeatSafety";
 import { TableHold } from "@/game/TableHold";
 import { playSfx } from "@/game/sfx";
 import type { Credentials } from "@/game/types";
-import { backgammonView, type BackgammonView } from "@/games/backgammon/view";
-import { BackgammonBoard, DiceCup } from "@/games/backgammon/BackgammonBoard";
-import { checkerPlace } from "@/games/backgammon/diceSound";
-import { move as playMove, newGame, opponent, seenMove, type BackgammonAction, type Color, type Game, type Move } from "@/games/backgammon/rules";
-import { t, type MessageKey } from "@/i18n";
+import type { Color, Move } from "@/games/backgammon/model/board";
+import { BACKGAMMON_ERRORS } from "@/games/backgammon/model/errors";
+import { useBackgammon, type BoardChange } from "@/games/backgammon/model/useBackgammon";
+import { BackgammonBoard, DiceCup } from "@/games/backgammon/screens/BackgammonBoard";
+import { checkerPlace } from "@/games/backgammon/screens/diceSound";
+import { t } from "@/i18n";
 import { SeatVideo } from "@/media/SeatVideo";
 import { useTableVideo } from "@/media/useTableVideo";
 import { CameraButton, RoomLight, TableMenu, TalkButton } from "@/table/TableControls";
@@ -21,102 +21,77 @@ import { CopyField, ErrorBanner, HomeButton, PlayerCircle, shareTable, TableFoot
 import { tableStyles } from "@/table/tableStyles";
 import { useBlockedVideo } from "@/table/useBlockedVideo";
 import { ConfirmDialog } from "@/ui/ConfirmDialog";
-import { BACKGAMMON_ERRORS } from "./errors";
 
-function BackgammonTable({
-  topVideo,
-  bottomVideo,
-  youName,
-  otherName,
-  otherId,
-  micOn,
-  cameraOn,
-  setMic,
-  setCamera,
-  otherMuted,
-  otherHidden,
-  otherBlocked,
-  onMuteOther,
-  onHideOther,
-  credentials,
-  gameId,
-  password,
-  onLeave,
-  videoNotice,
-  onDismissVideo,
-  isAdmin,
-  paused,
-  idleCloseAt,
-  serverNow,
-  onPause,
-  error,
-  errorCode,
-  onDismissError,
-  myColor,
-  serverGame,
-  wins,
-  emit,
-}: {
-  topVideo?: ReactNode;
-  bottomVideo?: ReactNode;
-  youName: string;
-  otherName: string;
-  otherId?: string;
-  micOn: boolean;
-  cameraOn: boolean;
-  setMic: (on: boolean) => void;
-  setCamera: (on: boolean) => void;
-  otherMuted: boolean;
-  otherHidden: boolean;
-  otherBlocked: boolean;
-  onMuteOther: () => void;
-  onHideOther: () => void;
-  credentials: Credentials;
-  gameId: string;
-  password?: string;
-  onLeave: () => void;
-  videoNotice?: MessageKey | null;
-  onDismissVideo?: () => void;
-  isAdmin: boolean;
-  paused: boolean;
-  idleCloseAt?: number;
-  serverNow?: number;
-  onPause: (paused: boolean) => void;
-  error: string | null;
-  errorCode: string | null;
-  onDismissError: () => void;
-  myColor: Color | null;
-  serverGame?: unknown;
-  wins?: BackgammonView["log"];
-  emit: (event: string, body: unknown) => void;
-}) {
+/**
+ * The flat (2D) backgammon table. It draws what `useBackgammon` holds and sends intents back
+ * through `dispatch`. Game logic lives in the model, never here: a 3D table would replace this
+ * file and keep the model as it is.
+ */
+export function BackgammonScreen({ credentials }: { credentials: Credentials }) {
+  const router = useRouter();
   const insets = useSafeAreaInsets();
   const [info, setInfo] = useState(false);
   const [rules, setRules] = useState(false);
   const [logOpen, setLogOpen] = useState(false);
   const [confirmRestart, setConfirmRestart] = useState(false);
   const [seat, setSeat] = useState(false);
-  const [game, setGame] = useState<Game>(() => newGame());
-  const [selected, setSelected] = useState<number | "bar" | null>(null);
   const [rolling, setRolling] = useState(false);
   const [cupFaces, setCupFaces] = useState<number[]>([]);
-  const [rollSent, setRollSent] = useState(false);
   const showAd = useTableAdAllowed(null);
-  const waiting = otherId == null;
-  const actor: Color | null = waiting || game.phase === "over" ? null : game.phase === "offer" ? opponent(game.turn) : game.turn;
-  const gameRef = useRef(game);
-  gameRef.current = game;
-  const seenGame = useRef("");
 
-  const iPlay = !paused && !waiting && myColor != null && actor === myColor;
+  // Sounds and the dice cup follow what the model reports. The model plays nothing itself.
+  function onChange(change: BoardChange) {
+    if (change.won) playSfx("applause");
+    if (!change.remote || change.first) return;
+    if (change.rolled && !rolling) {
+      setCupFaces(change.rolled);
+      setRolling(true);
+    }
+    // A single move slides on the board, which plays its sound when it lands (onLand below).
+    if (change.moved && !change.single) checkerPlace();
+  }
+
+  const m = useBackgammon(onChange);
+  const { game, myColor, actor, won, waiting, paused, wins, selected } = m;
+  const iPlay = m.myTurn;
+  const gameId = credentials.gameId;
+  const { password, idleCloseAt, serverNow, error, errorCode } = m.table;
+  const isAdmin = m.you.isAdmin;
+  const youName = m.you.name;
+  const otherName = m.other?.name ?? "";
+  const otherId = m.other?.id;
+  const otherBlocked = m.other?.blocked === true;
   const winnerName = game.winner == null ? "" : game.winner === myColor ? youName : otherName;
-  const won = game.phase === "over" && game.winner != null;
+
+  const video = useTableVideo(credentials, paused, "backgammon");
+  useBlockedVideo(video.holdOff, m.table.players);
+  const topTrack = otherId ? video.tracks.get(otherId) : undefined;
+  const bottomTrack = m.you.id ? video.tracks.get(m.you.id) : undefined;
+  const topVideo = topTrack ? <SeatVideo track={topTrack} closing={otherId ? video.closing.has(otherId) : false} /> : undefined;
+  const bottomVideo = bottomTrack ? <SeatVideo track={bottomTrack} closing={m.you.id ? video.closing.has(m.you.id) : false} /> : undefined;
+  const { micOn, cameraOn, setMic, setCamera, videoNotice } = video;
+  const otherMuted = otherId ? video.muted.has(otherId) : false;
+  const otherHidden = otherId ? video.hidden.has(otherId) : false;
+  const onDismissVideo = video.dismissVideoNotice;
+  const onPause = m.table.setPaused;
+  const onDismissError = m.table.dismissError;
+  const setSelected = m.select;
+
+  function onMuteOther() {
+    if (otherId) video.toggleMute(otherId);
+  }
+
+  function onHideOther() {
+    if (otherId) video.toggleHide(otherId);
+  }
+
+  function onLeave() {
+    void m.table.leave().then(() => router.dismissTo("/"));
+  }
 
   function restartGame() {
-    const go = () => send({ type: "restart" });
-    const inPlay = game.phase === "roll" || game.phase === "move" || game.phase === "offer";
-    if (!inPlay) {
-      go();
+    if (!m.inPlay) {
+      m.dispatch({ type: "restart" });
       return;
     }
     setConfirmRestart(true);
@@ -126,69 +101,8 @@ function BackgammonTable({
     shareTable(gameId, password);
   }
 
-  function gameKey(next: Game) {
-    return JSON.stringify({
-      points: next.points,
-      bar: next.bar,
-      off: next.off,
-      shown: next.shown,
-      dice: next.dice,
-      phase: next.phase,
-      turn: next.turn,
-      winner: next.winner,
-      cube: next.cube,
-      cubeOwner: next.cubeOwner,
-      score: next.score,
-      message: next.message,
-      rolls: next.rolls ?? 0,
-    });
-  }
-
-  function adopt(next: Game, remote: boolean) {
-    // Any board from the server, even an unchanged one after a refused roll, answers the pending roll.
-    setRollSent(false);
-    const key = gameKey(next);
-    if (key === seenGame.current) return;
-    const prev = gameRef.current;
-    const first = seenGame.current === "";
-    seenGame.current = key;
-    setSelected(null);
-    setGame(next);
-    if (!first && next.phase === "over" && prev.phase !== "over" && next.winner != null) playSfx("applause");
-    if (!remote || first) return;
-    const rolled = (next.rolls ?? 0) !== (prev.rolls ?? 0) && (next.lastRoll?.length ?? 0) > 0;
-    const moved =
-      JSON.stringify(prev.points) !== JSON.stringify(next.points)
-      || JSON.stringify(prev.bar) !== JSON.stringify(next.bar)
-      || JSON.stringify(prev.off) !== JSON.stringify(next.off);
-    if (rolled && !rolling) {
-      setCupFaces(next.lastRoll!.slice());
-      setRolling(true);
-    }
-    // A single move slides on the board, which plays its sound when it lands (onLand below).
-    if (moved && !seenMove(prev, next)) checkerPlace();
-  }
-
-  function send(action: BackgammonAction) {
-    if (paused) return;
-    emit("move", action);
-  }
-
-  // A new board from the server is adopted with the latest local state (selection, pending roll),
-  // and plays its sounds. That is syncing with the server, so it belongs in an effect.
-  const adoptRemote = useEffectEvent((next: Game) => adopt(next, true));
-  useEffect(() => {
-    if (!serverGame || typeof serverGame !== "object") return;
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    adoptRemote(serverGame as Game);
-  }, [serverGame]);
-
   function onMove(chosen: Move) {
-    if (paused) return;
-    const next = playMove(game, chosen);
-    if (next === game) return;
-    adopt(next, false);
-    send({ type: "move", ...chosen });
+    m.dispatch({ type: "move", ...chosen });
   }
 
   function seatAttention(actorColor: Color | null, mine: Color | null, self: boolean): "roll" | "play" | null {
@@ -217,16 +131,13 @@ function BackgammonTable({
             </Pressable>
           </View>
           <View style={styles.boardAnchor}>
-            <BackgammonBoard game={game} perspective={myColor} selected={selected} enabled={iPlay} bare={waiting} onShare={share} onSelect={setSelected} onMove={onMove} onLand={(kind) => (kind === "hit" ? playSfx("checkerHit") : checkerPlace())} onAgain={won && !paused ? () => send({ type: "restart" }) : undefined} />
+            <BackgammonBoard game={game} perspective={myColor} selected={selected} enabled={iPlay} legal={m.legal} bare={waiting} onShare={share} onSelect={setSelected} onMove={onMove} onLand={(kind) => (kind === "hit" ? playSfx("checkerHit") : checkerPlace())} onAgain={won && !paused ? () => m.dispatch({ type: "restart" }) : undefined} />
             {won || waiting ? null : <View style={styles.diceCup}>
               <DiceCup
                 faces={rolling ? cupFaces : game.shown}
                 rolling={rolling}
-                prompt={iPlay && !rolling && !rollSent && (game.phase === "opening" || game.phase === "roll")}
-                onRoll={iPlay && !rolling && !rollSent && (game.phase === "opening" || game.phase === "roll") ? () => {
-                  setRollSent(true);
-                  send({ type: "roll" });
-                } : undefined}
+                prompt={m.canRoll && !rolling}
+                onRoll={m.canRoll && !rolling ? () => m.dispatch({ type: "roll" }) : undefined}
                 onDone={() => setRolling(false)}
               />
             </View>}
@@ -235,11 +146,11 @@ function BackgammonTable({
                 {t("bgWon", { name: winnerName, color: t(game.winner === "white" ? "bgLight" : "bgDark"), points: game.score })}
               </Text>
             ) : null}
-            {won || waiting || !iPlay || game.phase !== "offer" ? null : <View style={styles.tools}>
-              <Pressable style={styles.tool} onPress={() => send({ type: "answer", accept: true })}>
+            {waiting || !m.canAnswer ? null : <View style={styles.tools}>
+              <Pressable style={styles.tool} onPress={() => m.dispatch({ type: "answer", accept: true })}>
                 <Text style={styles.toolText}>{t("takeDouble")}</Text>
               </Pressable>
-              <Pressable style={styles.tool} onPress={() => send({ type: "answer", accept: false })}>
+              <Pressable style={styles.tool} onPress={() => m.dispatch({ type: "answer", accept: false })}>
                 <Text style={styles.toolText}>{t("passDouble")}</Text>
               </Pressable>
             </View>}
@@ -366,7 +277,7 @@ function BackgammonTable({
           confirmTone="danger"
           onConfirm={() => {
             setConfirmRestart(false);
-            send({ type: "restart" });
+            m.dispatch({ type: "restart" });
           }}
         />
         <TableHold top={insets.top + 56} paused={paused} idleCloseAt={idleCloseAt} serverNow={serverNow} isAdmin={isAdmin} onPause={onPause} />
@@ -377,66 +288,6 @@ function BackgammonTable({
       </View>
       <TableFooter showAd={showAd} />
     </View>
-  );
-}
-
-export function BackgammonScreen({ credentials }: { credentials: Credentials }) {
-  const router = useRouter();
-  const { state, error, errorCode, dismissError, setPaused, leave, emit } = useGameSession();
-  const view = backgammonView(state);
-  const video = useTableVideo(credentials, state?.paused === true, "backgammon");
-  useBlockedVideo(video.holdOff, state?.players);
-  const you = state?.you;
-  const youId = you?.id;
-  const colors = view?.colors;
-  // The opponent is whoever holds the other colour. Someone watching sees white on top.
-  const otherId = colors?.white === youId ? colors?.black : colors?.black === youId ? colors?.white : colors?.white;
-  const other = state?.players.find((player) => player.id === otherId && player.id !== youId);
-  const topTrack = other ? video.tracks.get(other.id) : undefined;
-  const bottomTrack = youId ? video.tracks.get(youId) : undefined;
-  const ordered = [...(state?.players ?? [])].sort((a, b) => a.seat - b.seat);
-  const myColor: Color | null = youId == null ? null : colors?.white === youId ? "white" : colors?.black === youId ? "black" : null;
-  return (
-    <BackgammonTable
-      topVideo={topTrack ? <SeatVideo track={topTrack} closing={other ? video.closing.has(other.id) : false} /> : undefined}
-      bottomVideo={bottomTrack ? <SeatVideo track={bottomTrack} closing={youId ? video.closing.has(youId) : false} /> : undefined}
-      youName={ordered.find((player) => player.id === youId)?.name ?? ""}
-      otherName={other?.name ?? ""}
-      otherId={other?.id}
-      myColor={myColor}
-      serverGame={view?.board}
-      wins={view?.log}
-      emit={emit}
-      micOn={video.micOn}
-      cameraOn={video.cameraOn}
-      setMic={video.setMic}
-      setCamera={video.setCamera}
-      otherMuted={other ? video.muted.has(other.id) : false}
-      otherHidden={other ? video.hidden.has(other.id) : false}
-      otherBlocked={other?.blocked === true}
-      credentials={credentials}
-      onMuteOther={() => {
-        if (other) video.toggleMute(other.id);
-      }}
-      onHideOther={() => {
-        if (other) video.toggleHide(other.id);
-      }}
-      gameId={credentials.gameId}
-      password={state?.password}
-      isAdmin={state?.you?.isAdmin === true}
-      paused={state?.paused === true}
-      idleCloseAt={state?.idleCloseAt}
-      serverNow={state?.serverNow}
-      onPause={setPaused}
-      error={error}
-      errorCode={errorCode}
-      onDismissError={dismissError}
-      videoNotice={video.videoNotice}
-      onDismissVideo={video.dismissVideoNotice}
-      onLeave={() => {
-        void leave().then(() => router.dismissTo("/"));
-      }}
-    />
   );
 }
 

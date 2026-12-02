@@ -23,7 +23,7 @@ LiveKit runs in Docker on this Mac. Phones must be on the same Wi-Fi so the vide
 Each game lives in two folders, one on each side, and nothing shared names a game:
 
 - `table/src/games/<kind>/`: the server side. It implements `GameModule` in `table/src/games/types.ts`: opening a table, seats, its part of the snapshot (`view`), its moves, its stored deadline (turn clock, auto-deal), its app config section, its engine health and its debug page.
-- `client/src/games/<kind>/`: the app side. It implements `GameEntry` in `client/src/games/types.ts`: the table screen, the lobby card and the opening form.
+- `client/src/games/<kind>/`: the app side. It implements `GameEntry` in `client/src/games/types.ts`: the table screen, the lobby card and the opening form. Inside, `model/` holds the game without drawing and `screens/` only draws. The rules are one file in the engine (`<kind>-engine/src/rules.ts`), which the app imports as `@rules/<kind>`. See `client/src/games/docs/README.md`; `client/src/games/layers.test.ts` enforces it in CI.
 - One line in each list of games: `table/src/games/index.ts` and `client/src/games/registry.ts`.
 - Its engine service, `<kind>-engine/`, started from `scripts/dev.mjs` and deployed as its own Railway service.
 

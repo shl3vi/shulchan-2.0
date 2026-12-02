@@ -39,8 +39,8 @@ function importsOf(file: string) {
 /** "shared", "list", "contract", or the game's folder name. */
 function areaOf(path: string) {
   const bare = path.replace(/\.(test\.)?(ts|tsx)$/, "");
-  // This test reads every game's files, so it counts as part of the list.
-  if (bare === "games/registry" || bare === "games/boundaries") return "list";
+  // These tests read every game's files, so they count as part of the list.
+  if (bare === "games/registry" || bare === "games/boundaries" || bare === "games/layers") return "list";
   if (bare === "games/types") return "contract";
   const game = /^games\/([^/]+)(\/|$)/.exec(bare)?.[1];
   return game ?? "shared";
