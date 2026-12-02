@@ -1,15 +1,8 @@
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "react";
 import { Animated, Easing, Image, Pressable, StyleSheet, Text, View, type LayoutRectangle } from "react-native";
 import Svg, { Defs, LinearGradient, Polygon, Stop } from "react-native-svg";
-import { stepDice } from "@/games/backgammon/diceSound";
-import {
-  checkers,
-  legalMoves,
-  seenMove,
-  type Color,
-  type Game,
-  type Move,
-} from "@/games/backgammon/rules";
+import { stepDice } from "@/games/backgammon/screens/diceSound";
+import { checkers, seenMove, type Color, type Game, type Move } from "@/games/backgammon/model/board";
 import { t, type MessageKey } from "@/i18n";
 
 const STATUS: Record<string, MessageKey> = {
@@ -41,8 +34,8 @@ const ARC_STEPS = [0, 0.125, 0.25, 0.375, 0.5, 0.625, 0.75, 0.875, 1];
 
 /** Light-and-shadow overlays drawn by scripts/make-textures.mjs; the colors under them stay in the styles.
  * The files on disk are @2x: Metro picks the scale from the name, so they are required without it. */
-const FELT = require("../../../assets/images/textures/felt.png");
-const WOOD = require("../../../assets/images/textures/wood.png");
+const FELT = require("../../../../assets/images/textures/felt.png");
+const WOOD = require("../../../../assets/images/textures/wood.png");
 
 /** A tiled texture laid over its parent's background, under everything else in it. */
 function Texture({ source, radius, opacity = 1 }: { source: number; radius: number; opacity?: number }) {
@@ -434,6 +427,7 @@ export function BackgammonBoard({
   perspective,
   selected,
   enabled,
+  legal,
   onSelect,
   onMove,
   onAgain,
@@ -445,6 +439,8 @@ export function BackgammonBoard({
   perspective?: Color | null;
   selected: number | "bar" | null;
   enabled: boolean;
+  /** The moves the player may make now, from the game model. The board only draws them. */
+  legal: Move[];
   onSelect: (from: number | "bar" | null) => void;
   onMove: (move: Move) => void;
   onAgain?: () => void;
@@ -459,7 +455,7 @@ export function BackgammonBoard({
   const side = pointW / 2 - 1;
   const length = Math.min(150, Math.max(88, side * 6));
   const checker = Math.max(12, Math.min(side * 1.45, 24));
-  const moves = enabled ? legalMoves(game) : [];
+  const moves = enabled ? legal : [];
   const targets = selected == null ? [] : moves.filter((move) => move.from === selected);
   const optionDice = [...new Set(targets.map((move) => move.die))];
 

@@ -1,6 +1,6 @@
 import type { GameEntry } from "@/games/types";
-import { BackgammonScreen } from "./BackgammonScreen";
-import { OpenBackgammonTable } from "./OpenBackgammonTable";
+import { BackgammonScreen } from "./screens/BackgammonScreen";
+import { OpenBackgammonTable } from "./screens/OpenBackgammonTable";
 
 export const backgammon: GameEntry = {
   Screen: BackgammonScreen,

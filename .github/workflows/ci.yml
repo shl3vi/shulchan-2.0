@@ -1,4 +1,4 @@
-# Checks the server side on every push and pull request. Railway waits for this run before it deploys
+# Checks the server side and the app's game layers on every push and pull request. Railway waits for this run before it deploys
 # (each service's "Wait for CI" setting), so a red run never reaches players.
 name: CI
 
@@ -30,6 +30,26 @@ jobs:
           cache: npm
           cache-dependency-path: ${{ matrix.engine }}/package-lock.json
       - run: npm ci --no-audit --no-fund
+      - run: npm run typecheck
+
+  client:
+    name: App (game layers, typecheck)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: client
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: client/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      # Includes src/games/layers.test.ts: every game keeps its rules, model and screens apart.
+      - run: npm test
+      # Also checks each engine's rules.ts the app imports through "@rules/<game>".
       - run: npm run typecheck
 
   table:

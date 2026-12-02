@@ -1,5 +1,9 @@
-import { randomInt } from "node:crypto";
-
+/**
+ * Backgammon's rules: the one copy. The engine service runs them to decide every action, and the
+ * app imports this same file (as `@rules/backgammon`) to show legal moves and land a checker at
+ * once. So this file imports nothing: no Node, no React, no randomness of its own. The engine
+ * hands `apply` the dice.
+ */
 export type Color = "white" | "black";
 
 export type Move = {
@@ -36,14 +40,13 @@ export type Action =
 
 export class IllegalAction extends Error {}
 
+/** Rolls one die, 1 to 6. Only the engine rolls for real. */
+export type RollDie = () => number;
+
 const other: Record<Color, Color> = { white: "black", black: "white" };
 
-function opponent(color: Color) {
+export function opponent(color: Color) {
   return other[color];
-}
-
-function die() {
-  return randomInt(1, 7);
 }
 
 function put(points: number[], point: number, color: Color, count: number) {
@@ -78,7 +81,8 @@ export function newGame(): Game {
   };
 }
 
-function checkers(game: Game, point: number, color: Color) {
+/** How many of `color`'s checkers stand on a point, 1 to 24. */
+export function checkers(game: Game, point: number, color: Color) {
   const value = game.points[point - 1] ?? 0;
   if (color === "white") return value > 0 ? value : 0;
   return value < 0 ? -value : 0;
@@ -257,7 +261,7 @@ function beginTurn(game: Game, color: Color, faces: number[]) {
   game.message = "";
 }
 
-function roll(game: Game): Game {
+function roll(game: Game, die: RollDie): Game {
   const next = clone(game);
   next.rolls = (game.rolls ?? 0) + 1;
   if (next.phase === "opening") {
@@ -292,9 +296,16 @@ function roll(game: Game): Game {
   return next;
 }
 
-function move(game: Game, chosen: Move): Game {
-  const allowed = legalMoves(game).some((entry) => entry.from === chosen.from && entry.to === chosen.to && entry.die === chosen.die);
-  if (!allowed) throw new IllegalAction("That move is not allowed");
+export function sameMove(a: Move, b: Move) {
+  return a.from === b.from && a.to === b.to && a.die === b.die;
+}
+
+/**
+ * The board after one move, or null when the move is not allowed. The engine uses it to play a
+ * move, and the app uses it to land the checker before the engine answers.
+ */
+export function previewMove(game: Game, chosen: Move): Game | null {
+  if (!legalMoves(game).some((entry) => sameMove(entry, chosen))) return null;
   const next = clone(game);
   play(next, chosen);
   finishIfWon(next);
@@ -305,6 +316,12 @@ function move(game: Game, chosen: Move): Game {
     next.dice = [];
     next.message = "";
   }
+  return next;
+}
+
+function move(game: Game, chosen: Move): Game {
+  const next = previewMove(game, chosen);
+  if (!next) throw new IllegalAction("That move is not allowed");
   return next;
 }
 
@@ -336,14 +353,14 @@ function answerDouble(game: Game, accept: boolean): Game {
 }
 
 /** The color allowed to act next, or null when the game is over. */
-function actor(game: Game): Color | null {
+export function actor(game: Game): Color | null {
   if (game.phase === "over") return null;
   return game.phase === "offer" ? opponent(game.turn) : game.turn;
 }
 
-export function apply(game: Game, color: Color, action: Action): Game {
+export function apply(game: Game, color: Color, action: Action, die: RollDie): Game {
   if (actor(game) !== color) throw new IllegalAction("Not your turn");
-  if (action.type === "roll") return roll(game);
+  if (action.type === "roll") return roll(game, die);
   if (action.type === "move") return move(game, { from: action.from, to: action.to, die: action.die });
   if (action.type === "double") return offerDouble(game);
   return answerDouble(game, action.accept);
