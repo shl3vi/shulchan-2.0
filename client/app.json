@@ -20,7 +20,10 @@
       "icon": "./assets/AppIcon.icon",
       "infoPlist": {
         "NSCameraUsageDescription": "People at your table see your camera live. LOOCHKA does not record or store it.",
-        "NSMicrophoneUsageDescription": "People at your table hear you live. LOOCHKA does not record or store it."
+        "NSMicrophoneUsageDescription": "People at your table hear you live. LOOCHKA does not record or store it.",
+        "UIBackgroundModes": [
+          "audio"
+        ]
       },
       "bitcode": false,
       "bundleIdentifier": "com.loochka",
@@ -80,7 +83,12 @@
         }
       ],
       "expo-secure-store",
-      "expo-audio",
+      [
+        "expo-audio",
+        {
+          "enableBackgroundPlayback": false
+        }
+      ],
       "expo-apple-authentication",
       "expo-localization",
       [
