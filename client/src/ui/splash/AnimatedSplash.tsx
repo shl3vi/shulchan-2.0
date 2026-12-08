@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Image, Platform, StyleSheet } from "react-native";
 import Animated, {
   useAnimatedStyle,
@@ -13,7 +13,7 @@ import { t } from "@/i18n";
 import { BAR, CANVAS, CAPTION_Y, DOTS, LAYERS, SPLASH_BG } from "./layout";
 import {
   EXIT_MS,
-  MIN_SHOW_MS,
+  GRACE_MS,
   barFill,
   barOpacity,
   boyPose,
@@ -55,17 +55,18 @@ function poseStyle(pose: Pose) {
 type Props = {
   /** The app under the splash can be shown. */
   ready: boolean;
-  /** The exit has finished; unmount the splash. */
+  /** The splash is not needed any more; unmount it. */
   onDone: () => void;
 };
 
 /**
- * Continues the native splash into an animation. It starts on the same frame as the static image
- * (assets/splash/static.png), plays while the app loads, and fades out once `ready` is true.
+ * Covers a slow start. An app that is ready within GRACE_MS goes straight from the native splash to
+ * its first screen. Otherwise the native splash continues into an animation, which starts on the same
+ * frame as the static image (assets/splash/static.png) and fades out once `ready` is true.
  */
 export function AnimatedSplash({ ready, onDone }: Props) {
   const reducedMotion = useReducedMotion();
-  // Until every layer has decoded, the splash stays see-through so the native image shows instead.
+  // Until the animation starts, the splash stays see-through so the native image shows instead.
   const loaded = useSharedValue(false);
   const startedAt = useSharedValue(-1);
   const clock = useSharedValue(0);
@@ -74,26 +75,35 @@ export function AnimatedSplash({ ready, onDone }: Props) {
   const readyNow = useSharedValue(false);
   const finished = useSharedValue(false);
   const loadedCount = useRef(0);
+  const [layersIn, setLayersIn] = useState(false);
+  const [waited, setWaited] = useState(false);
+  const decided = useRef(false);
+
+  const onLayerLoad = () => {
+    loadedCount.current += 1;
+    if (loadedCount.current >= LAYER_COUNT) setLayersIn(true);
+  };
+  useEffect(() => {
+    const grace = setTimeout(() => setWaited(true), GRACE_MS);
+    // An image that never reports in must not hold the app behind the splash.
+    const fallback = setTimeout(() => setLayersIn(true), 1500);
+    return () => {
+      clearTimeout(grace);
+      clearTimeout(fallback);
+    };
+  }, []);
 
   useEffect(() => {
     readyNow.value = ready;
-  }, [ready, readyNow]);
-
-  const start = () => {
-    if (loaded.value) return;
-    loaded.value = true;
+    if (decided.current) return;
+    // Ready before the animation began: the app is drawn, so there is nothing to cover.
+    const skip = ready;
+    if (!skip && !(waited && layersIn)) return;
+    decided.current = true;
     if (Platform.OS === "ios") SplashScreen.hide();
-  };
-  const onLayerLoad = () => {
-    loadedCount.current += 1;
-    if (loadedCount.current >= LAYER_COUNT) start();
-  };
-  useEffect(() => {
-    // An image that never reports in must not hold the app behind the splash.
-    const fallback = setTimeout(start, 1500);
-    return () => clearTimeout(fallback);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+    if (skip) onDone();
+    else loaded.value = true;
+  }, [ready, waited, layersIn, readyNow, loaded, onDone]);
 
   useFrameCallback((frame) => {
     "worklet";
@@ -104,8 +114,7 @@ export function AnimatedSplash({ ready, onDone }: Props) {
     clock.value = time;
     // With reduced motion the picture stays still and only the exit fade plays.
     motion.value = reducedMotion ? 0 : time;
-    const minShow = reducedMotion ? 0 : MIN_SHOW_MS;
-    if (exitAt.value < 0 && readyNow.value && time >= minShow) exitAt.value = time;
+    if (exitAt.value < 0 && readyNow.value) exitAt.value = time;
     if (exitAt.value >= 0 && time - exitAt.value >= EXIT_MS) {
       finished.value = true;
       scheduleOnRN(onDone);

@@ -2,9 +2,9 @@
 // Every function is a worklet: Reanimated calls them on the UI thread each frame.
 // At t = 0 every pose is the rest pose, which is exactly the static native splash image.
 
-/** The splash stays at least this long, so the intro is seen even when the app is ready at once. */
-export const MIN_SHOW_MS = 1700;
-/** From the app being ready (and MIN_SHOW_MS passed) to the splash gone. */
+/** An app that is ready within this long skips the animation: the static splash gives way to it. */
+export const GRACE_MS = 400;
+/** From the app being ready to the splash gone. */
 export const EXIT_MS = 640;
 
 export type Pose = {
