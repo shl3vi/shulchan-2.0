@@ -171,7 +171,8 @@ function Layer({
         style,
       ]}
     >
-      <Image source={SOURCES[name]} style={StyleSheet.absoluteFill} onLoad={onLoad} fadeDuration={0} />
+      {/* Both sizes are needed: without them a bundled image takes its pixel size, not the box's. */}
+      <Image source={SOURCES[name]} style={{ width: box.w, height: box.h }} onLoad={onLoad} fadeDuration={0} />
       {children}
     </Animated.View>
   );
