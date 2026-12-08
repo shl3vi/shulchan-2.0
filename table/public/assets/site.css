@@ -828,6 +828,19 @@ html.i18n-pending body { visibility: hidden; }
     radial-gradient(90% 70% at 100% 0%, rgba(243, 166, 111, 0.2), transparent 60%),
     linear-gradient(160deg, #2a170b, #140b06 70%);
 }
+.game-card.dice {
+  background:
+    radial-gradient(120% 80% at 80% 100%, rgba(108, 92, 231, 0.55), transparent 60%),
+    radial-gradient(90% 70% at 0% 0%, rgba(246, 205, 106, 0.16), transparent 60%),
+    linear-gradient(160deg, #1b1840, #0d0c22 70%);
+}
+.game-card.tiles {
+  margin-top: clamp(0rem, 7vw, 5.5rem);
+  background:
+    radial-gradient(120% 80% at 20% 100%, rgba(32, 132, 118, 0.55), transparent 60%),
+    radial-gradient(90% 70% at 100% 0%, rgba(240, 162, 109, 0.18), transparent 60%),
+    linear-gradient(160deg, #0c2a2a, #071516 70%);
+}
 
 .game-card .watermark {
   position: absolute;
@@ -883,6 +896,8 @@ html.i18n-pending body { visibility: hidden; }
 .game-card li { display: flex; gap: 0.6rem; align-items: baseline; }
 .game-card li::before { content: "♠"; color: var(--apricot); font-size: 0.85em; }
 .game-card.backgammon li::before { content: "●"; font-size: 0.7em; }
+.game-card.dice li::before { content: "■"; font-size: 0.7em; }
+.game-card.tiles li::before { content: "▮"; font-size: 0.8em; }
 
 .game-card .phone {
   --w: clamp(190px, 19vw, 236px);
@@ -892,13 +907,15 @@ html.i18n-pending body { visibility: hidden; }
   rotate: -7deg;
   transition: rotate 0.5s ease, translate 0.5s ease;
 }
-.game-card.backgammon .phone { rotate: 6deg; }
+.game-card.backgammon .phone,
+.game-card.tiles .phone { rotate: 6deg; }
 .game-card:hover .phone { rotate: 0deg; translate: 0 -14px; }
 
 @media (max-width: 860px) {
   .game-cards { grid-template-columns: 1fr; }
   .game-card { min-height: 0; padding-bottom: 0; }
-  .game-card.backgammon { margin-top: 0; }
+  .game-card.backgammon,
+  .game-card.tiles { margin-top: 0; }
   .game-card ul { max-width: none; }
   .game-card .phone {
     --w: min(64vw, 270px);
@@ -908,7 +925,8 @@ html.i18n-pending body { visibility: hidden; }
     margin: 2rem auto -22%;
     rotate: -4deg;
   }
-  .game-card.backgammon .phone { rotate: 4deg; }
+  .game-card.backgammon .phone,
+  .game-card.tiles .phone { rotate: 4deg; }
 }
 
 /* Feature bento */
@@ -1572,7 +1590,8 @@ html[dir="rtl"] .story-note.n-join { left: auto; right: 0; }
 html[dir="rtl"] .story-note.n-play { right: auto; left: 0; }
 html[dir="rtl"] .game-card .watermark { right: auto; left: -0.08em; }
 html[dir="rtl"] .game-card .phone { right: auto; left: -1.6rem; rotate: 7deg; }
-html[dir="rtl"] .game-card.backgammon .phone { rotate: -6deg; }
+html[dir="rtl"] .game-card.backgammon .phone,
+html[dir="rtl"] .game-card.tiles .phone { rotate: -6deg; }
 .story-note { max-width: min(16rem, 72vw); white-space: normal; }
 .story-note.n-play { max-width: none; white-space: nowrap; }
 .footer-mail,
