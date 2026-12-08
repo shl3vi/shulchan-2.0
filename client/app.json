@@ -56,16 +56,16 @@
       "@livekit/react-native-expo-plugin",
       "@config-plugins/react-native-webrtc",
       "expo-router",
+      "./plugins/withSplashBackground",
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#4C3500",
-          "image": "./assets/images/splash.jpg",
-          "resizeMode": "cover",
-          "imageWidth": 288
+          "backgroundColor": "#070a14",
+          "image": "./assets/splash/static.png",
+          "resizeMode": "contain",
+          "imageWidth": 360
         }
       ],
-      "./plugins/withSplashBackground",
       "./plugins/withSceneLifecycle",
       [
         "react-native-google-mobile-ads",

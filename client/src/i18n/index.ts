@@ -6,6 +6,7 @@ import { Platform } from "react-native";
 
 const catalogs = {
   en: {
+    splashTagline: "PLAY TOGETHER",
     enterYourName: "how the table sees you",
     yourName: "Your name",
     smallBlind: "Small blind",
@@ -356,6 +357,7 @@ const catalogs = {
     tlRules: "Each player gets 14 tiles. On your turn, play tiles from your rack onto the table, or draw one. Every set on the table must be a run (3 or more in a row, one colour) or a group (3 or 4 of a number, each colour once). Your first play must be worth 30 points from your own tiles. After that you may move any tile on the table, as long as every set is good when you finish. Tiles on the table never go back to a rack. The first to empty their rack wins and scores what the others still hold; a joker left on a rack costs 30.",
   },
   he: {
+    splashTagline: "משחקים ביחד",
     enterYourName: "איך השולחן רואה אותך",
     yourName: "השם שלך",
     smallBlind: "סמול בליינד",
@@ -706,6 +708,7 @@ const catalogs = {
     tlRules: "כל שחקן מקבל 14 אריחים. בתורך מניחים אריחים מהמדף על השולחן, או מושכים אחד. כל סדרה על השולחן חייבת להיות רצף (3 ומעלה ברצף, צבע אחד) או קבוצה (3 או 4 מאותו מספר, כל צבע פעם אחת). ההנחה הראשונה חייבת להיות שווה 30 נקודות מהאריחים שלך. אחר כך מותר להזיז כל אריח על השולחן, כל עוד כל הסדרות תקינות בסוף התור. אריחים מהשולחן לא חוזרים למדף. מי שמרוקן ראשון את המדף מנצח ומקבל את מה שנשאר לאחרים; ג׳וקר שנשאר במדף עולה 30.",
   },
   es: {
+    splashTagline: "JUGAMOS JUNTOS",
     enterYourName: "cómo te ve la mesa",
     yourName: "Tu nombre",
     smallBlind: "Ciega pequeña",
@@ -1056,6 +1059,7 @@ const catalogs = {
     tlRules: "Cada jugador recibe 14 fichas. En tu turno juega fichas de tu atril a la mesa, o roba una. Cada grupo en la mesa debe ser una escalera (3 o más seguidas, un color) o un grupo (3 o 4 del mismo número, cada color una vez). Tu primera jugada debe sumar 30 puntos con tus propias fichas. Después puedes mover cualquier ficha de la mesa si al terminar todo queda bien. Las fichas de la mesa nunca vuelven a un atril. Gana quien vacía primero su atril y suma lo que les queda a los demás; un comodín en el atril cuesta 30.",
   },
   ru: {
+    splashTagline: "ИГРАЕМ ВМЕСТЕ",
     enterYourName: "как вас видит стол",
     yourName: "Ваше имя",
     smallBlind: "Малый блайнд",
@@ -1406,6 +1410,7 @@ const catalogs = {
     tlRules: "Каждый получает 14 фишек. В свой ход выкладывайте фишки с подставки на стол или возьмите одну. Каждая комбинация на столе — ряд (3 и больше подряд, один цвет) или группа (3 или 4 одного числа, каждый цвет один раз). Первый ход должен стоить 30 очков из ваших фишек. После этого можно двигать любые фишки на столе, если в конце хода всё верно. Фишки со стола не возвращаются на подставку. Побеждает тот, кто первым освободит подставку, и получает очки, оставшиеся у других; джокер на подставке стоит 30.",
   },
   ar: {
+    splashTagline: "نلعب معًا",
     enterYourName: "كيف يراك الطاولة",
     yourName: "اسمك",
     smallBlind: "الرهان الصغير",

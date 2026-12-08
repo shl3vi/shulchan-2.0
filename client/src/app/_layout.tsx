@@ -1,5 +1,5 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
-import { StyleSheet, View } from "react-native";
+import { Platform, StyleSheet, View } from "react-native";
 import { DarkTheme, Stack, ThemeProvider } from "expo-router";
 import { GameSessionProvider, useGameSession } from "@/game/GameSession";
 import { warmUpAds } from "@/ads/AdBanner";
@@ -8,6 +8,7 @@ import { acceptTerms, hasAcceptedTerms } from "@/game/terms";
 import { isRtl, loadLocale, subscribeLocale, locale } from "@/i18n";
 import { CrashScreen } from "@/ui/CrashScreen";
 import { ServerDownNotice } from "@/ui/ServerDownNotice";
+import { AnimatedSplash } from "@/ui/splash/AnimatedSplash";
 import { TermsGate } from "@/ui/TermsGate";
 
 const navigationTheme = {
@@ -36,20 +37,23 @@ export default function RootLayout() {
 }
 
 function Shell() {
-  const { ready } = useGameSession();
+  const { ready: seatReady } = useGameSession();
   const [langReady, setLangReady] = useState(false);
   const [terms, setTerms] = useState<boolean | null>(null);
+  // The browser has no native splash to continue, so guests go straight in.
+  const [splash, setSplash] = useState(Platform.OS !== "web");
   const currentLocale = useSyncExternalStore(subscribeLocale, locale, locale);
   useEffect(() => {
     void loadLocale().finally(() => setLangReady(true));
     void hasAcceptedTerms().then(setTerms);
     void loadRemoteConfig().then(() => warmUpAds()).catch(() => undefined);
   }, []);
-  // Keep the native splash image visible until the seat check finishes.
-  // A painted view here would cover that image with another color.
-  if (!ready || !langReady || terms === null) return <View style={styles.hold} />;
-  if (!terms) {
-    return (
+  const ready = seatReady && langReady && terms !== null;
+  let content;
+  // Until the seat check finishes nothing is painted here; the splash covers the screen.
+  if (!ready) content = <View style={styles.hold} />;
+  else if (!terms) {
+    content = (
       <TermsGate
         key={currentLocale}
         onAccept={() => {
@@ -58,12 +62,19 @@ function Shell() {
         }}
       />
     );
+  } else {
+    content = (
+      <>
+        <AppStack key={currentLocale} />
+        <ServerDownNotice key={`down-${currentLocale}`} />
+      </>
+    );
   }
   return (
-    <>
-      <AppStack key={currentLocale} />
-      <ServerDownNotice key={`down-${currentLocale}`} />
-    </>
+    <View style={styles.root}>
+      {content}
+      {splash ? <AnimatedSplash ready={ready} onDone={() => setSplash(false)} /> : null}
+    </View>
   );
 }
 
@@ -97,6 +108,7 @@ function AppStack() {
 }
 
 const styles = StyleSheet.create({
+  root: { flex: 1 },
   hold: { flex: 1, backgroundColor: "transparent" },
   home: { flex: 1, backgroundColor: "#090b16" },
 });
