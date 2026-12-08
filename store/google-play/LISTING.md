@@ -15,7 +15,7 @@ Everything Play Console asks for before the first release, in the order the cons
 
 | Field | Answer |
 | --- | --- |
-| App name | `LOOCHKA: Game Night Together` (28 of 30 characters) |
+| App name | `LOOCHKA` (the store title; you can add search words later, e.g. `LOOCHKA: Poker & Backgammon`, up to 30 characters) |
 | Default language | English (United States) – en-US |
 | App or game | **Game** |
 | Free or paid | **Free** (it cannot be changed to paid later) |
@@ -71,7 +71,7 @@ Tablet screenshots are optional; leave them empty for now.
 
 **Hebrew listing** (Store listing → Manage translations → Add your own translations → Hebrew – iw-IL):
 
-- Title: `LOOCHKA: ערב משחקים ביחד`
+- Title: `LOOCHKA`
 - Short description: `שולחנות פרטיים לפוקר, שש-בש, יאצי ורמי – לכם ולחברים שלכם.`
 - Full description:
 
