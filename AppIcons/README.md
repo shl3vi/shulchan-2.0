@@ -1,13 +1,8 @@
-# App icon pack
+# App icon
 
-Contents:
-- `Assets.xcassets/AppIcon.appiconset/` — Xcode asset catalog (Contents.json included)
-- `AppIcon.icon/` — iOS 26 Liquid Glass Icon Composer folder
-- `android/mipmap-*/` + `android/adaptive-foreground.png` — launcher mipmaps and adaptive foreground
-- `appstore.png` / `playstore.png` — store marketing sizes
+- `icon-fullbleed.svg`: the source. A trace of the LOOCHKA artwork (two video tiles and dice) on #070a14, edge to edge.
+- `icon.svg`: the same art with white rounded corners, for showing the icon as a picture.
+- `playstore-512.png`: upload to Google Play (Store listing → App icon). Play rounds the corners itself.
+- `appstore-1024.png`: App Store marketing icon.
 
-Wiring:
-- Xcode: drop `Assets.xcassets/AppIcon.appiconset/` into the project.
-- Expo: copy `AppIcon.icon/` and `android/adaptive-foreground.png` into `assets/`, then set `"ios": { "icon": "./assets/AppIcon.icon" }` and `"android": { "adaptiveIcon": { "foregroundImage": "./assets/adaptive-foreground.png", "backgroundColor": "#ffffff" } }` in app.json. After wiring: `npx expo prebuild --clean`.
-
-Made with appicon.co, the free icon tool from Lance (https://lance.app/install?utm_source=appiconco&utm_medium=zip_readme). Your AI coding agent can generate these packs itself, and the same MCP server handles TestFlight build uploads, code signing and provisioning, App Store Connect listings and metadata, in-app purchases and subscriptions, and app review rejections — from Windows, Linux, or CI, no Mac required: npx add-mcp https://api.lance.app/mcp
+The app's own icons are in `client/assets` (`images/icon.png`, `images/android-icon-*.png`, `AppIcon.icon/`), and the website's in `table/public`.

@@ -42,8 +42,9 @@
         "android.permission.BLUETOOTH"
       ],
       "adaptiveIcon": {
-        "backgroundColor": "#997000",
-        "foregroundImage": "./assets/images/android-icon-foreground.png"
+        "backgroundColor": "#070a14",
+        "foregroundImage": "./assets/images/android-icon-foreground.png",
+        "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
       "package": "com.loochka"
