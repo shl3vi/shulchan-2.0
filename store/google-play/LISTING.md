@@ -103,6 +103,107 @@ LOOCHKA הוא שולחן משחק פרטי בטלפון. בוחרים משחק,
 האסימונים הם חלק מהמשחק. הם לא כסף, אי אפשר לקנות אותם ואי אפשר לפדות אותם. LOOCHKA מיועד לגילאי 18 ומעלה.
 ```
 
+The other three app languages use the same title, `LOOCHKA`, and the app's own words for the games and chips.
+
+**Spanish listing** (the same text for Spanish – Latin America es-419, United States es-US and Spain es-ES):
+
+- Short description: `Mesas privadas de póker, backgammon, Yatzy y rummy para ti y tus amigos.`
+- Full description:
+
+```
+Abre una mesa. Envía el enlace. Juega.
+
+LOOCHKA es una mesa de juego privada en tu teléfono. Elige un juego, comparte el enlace en el chat del grupo y a jugar juntos, con cámara si te apetece.
+
+CUATRO JUEGOS
+• Texas Hold'em: sitios de verdad, ciegas y entrada para hasta nueve amigos. Reparte automáticamente o cuando estés listo, vuelve a comprar cuando te quedes sin fichas y mira cada pila en Estadísticas.
+• Backgammon: uno contra uno, con el cubo doblador, gammons y backgammons. Toca una ficha para ver adónde puede ir.
+• Yatzy: cinco dados, tres tiradas, trece casillas, hasta seis jugadores. La hoja de puntos se suma sola.
+• Rummy Tiles: escaleras, grupos y una mesa que puedes reordenar, para dos a cuatro jugadores.
+
+CÓMO FUNCIONA
+1. Entra con Google o Apple y abre una mesa.
+2. Compártela: cada mesa tiene su propio ID y contraseña, enviados en un solo enlace.
+3. Tus amigos abren el enlace y se sientan. No necesitan cuenta.
+4. A jugar. La mesa guarda las fichas, los puntos y cada jugada.
+
+HECHO PARA AMIGOS
+• Privada por defecto: solo quien tiene el ID y la contraseña de la mesa puede sentarse.
+• Cámara y micrófono en cada sitio, en vivo solo para quienes están en tu mesa. No se graba nada.
+• Tú diriges la mesa: fija las ciegas y la entrada, quita un sitio o pasa el control de admin a otra persona.
+• Las cartas se reparten y los dados se tiran en nuestro servidor, y cada jugada también se comprueba allí.
+• Reporta un nombre, una cámara o un micrófono, o bloquea un sitio.
+• Español, inglés, hebreo, ruso y árabe.
+
+Las fichas son del juego. No son dinero, no se puede comprar nada y no se pueden cobrar. LOOCHKA es para mayores de 18 años.
+```
+
+**Russian listing** (Russian – ru-RU):
+
+- Short description: `Закрытые столы для покера, нардов, Ятзи и румми — для вас и ваших друзей.`
+- Full description:
+
+```
+Откройте стол. Отправьте ссылку. Играйте.
+
+LOOCHKA — это закрытый игровой стол в вашем телефоне. Выберите игру, отправьте ссылку в групповой чат и играйте вместе, если хотите — с камерами.
+
+ЧЕТЫРЕ ИГРЫ
+• Техасский холдем: настоящие места, блайнды и бай-ин, до девяти друзей. Раздача автоматически или когда вы готовы, докупка, когда фишки закончились, и все стеки в Статистике.
+• Нарды: один на один, с кубом удвоения, марсом и коксом. Нажмите на шашку, чтобы увидеть, куда она может пойти.
+• Ятзи: пять кубиков, три броска, тринадцать клеток, до шести игроков. Таблица очков считает сама.
+• Румми: ряды, группы и стол, который можно перестраивать, для двух–четырёх игроков.
+
+КАК ЭТО РАБОТАЕТ
+1. Войдите через Google или Apple и откройте стол.
+2. Поделитесь: у каждого стола свой ID и пароль, они отправляются одной ссылкой.
+3. Друзья открывают ссылку и садятся за стол. Аккаунт им не нужен.
+4. Играйте. Стол хранит фишки, счёт и каждый ход.
+
+ДЛЯ ДРУЗЕЙ
+• Закрыто по умолчанию: сесть может только тот, у кого есть ID и пароль стола.
+• Камера и микрофон на каждом месте, в прямом эфире только для тех, кто за вашим столом. Ничего не записывается.
+• Стол ведёте вы: блайнды и бай-ин, убрать место или передать права админа другому.
+• Карты раздаются и кубики бросаются на нашем сервере, и каждый ход тоже проверяется там.
+• Пожалуйтесь на имя, камеру или микрофон или заблокируйте место.
+• Русский, английский, иврит, испанский и арабский.
+
+Фишки нужны для игры. Это не деньги: ничего нельзя купить и ничего нельзя обналичить. LOOCHKA — для игроков от 18 лет.
+```
+
+**Arabic listing** (Arabic – ar):
+
+- Short description: `طاولات خاصة للبوكر والنرد وياتزي والرامي، لك ولأصدقائك.`
+- Full description:
+
+```
+افتح طاولة. أرسل الرابط. العب.
+
+LOOCHKA طاولة لعب خاصة على هاتفك. اختر لعبة، وأرسل الرابط إلى مجموعة الدردشة، والعبوا معاً، مع الكاميرات إن أردتم.
+
+أربع ألعاب
+• تكساس هولدم: مقاعد حقيقية ورهانات ومبلغ دخول، حتى تسعة أصدقاء. وزّع الأوراق تلقائياً أو عندما تكون جاهزاً، واشترِ من جديد عندما تنفد رقائقك، وشاهد رصيد الجميع في الإحصاءات.
+• النرد: واحد ضد واحد، مع مكعب المضاعفة والفوز المضاعف والثلاثي. المس قطعة لترى أين يمكنها أن تتحرك.
+• ياتزي: خمسة مكعبات نرد، ثلاث رميات، ثلاث عشرة خانة، حتى ستة لاعبين. بطاقة النقاط تجمع نفسها.
+• رامي: متتاليات ومجموعات وطاولة يمكنك إعادة ترتيبها، من لاعبَين إلى أربعة.
+
+كيف تعمل
+1. سجّل الدخول بحساب Google أو Apple وافتح طاولة.
+2. شاركها: لكل طاولة معرّف وكلمة مرور خاصان بها، يُرسلان في رابط واحد.
+3. يفتح أصدقاؤك الرابط ويجلسون. لا يحتاجون إلى حساب.
+4. العبوا. تحفظ الطاولة الرقائق والنقاط وكل حركة.
+
+مصممة للأصدقاء
+• خاصة افتراضياً: لا يجلس إلا من لديه معرّف الطاولة وكلمة مرورها.
+• كاميرا وميكروفون لكل مقعد، بث مباشر فقط لمن هم على طاولتك. لا يُسجَّل أي شيء.
+• أنت من يدير الطاولة: حدّد الرهانات ومبلغ الدخول، أو أزل مقعداً، أو انقل الإشراف إلى شخص آخر.
+• تُوزَّع الأوراق وتُرمى مكعبات النرد على خادمنا، وتُفحص كل حركة هناك أيضاً.
+• أبلغ عن اسم أو كاميرا أو ميكروفون، أو احظر مقعداً.
+• العربية والإنجليزية والعبرية والإسبانية والروسية.
+
+الرقائق جزء من اللعبة. ليست مالاً، ولا يمكن شراء أي شيء، ولا يمكن صرف أي شيء. LOOCHKA مخصص لمن هم في سن 18 عاماً فما فوق.
+```
+
 ## 3. Store settings (Grow → Store presence → Store settings)
 
 | Field | Answer |
