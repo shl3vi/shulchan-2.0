@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { Animated, Easing, StyleSheet, View } from "react-native";
 
 const TILE = "#1c1917";
@@ -13,7 +13,7 @@ export function SeatShutter({ closed }: { closed: boolean }) {
   const [size, setSize] = useState({ width: 0, height: 0 });
   const diagonal = Math.ceil(Math.hypot(size.width, size.height));
   // How wide the opening is: the tile's diagonal is wide open, 0 is shut.
-  const opening = useRef(new Animated.Value(0)).current;
+  const [opening] = useState(() => new Animated.Value(0));
 
   useEffect(() => {
     const animation = Animated.timing(opening, {
