@@ -3,25 +3,13 @@ import { createHash, createPrivateKey, createPublicKey, randomBytes, sign, timin
 import { Router, type Request, type Response } from "express";
 import { appleBody, readSchema, sessionBody } from "./schema.js";
 import { deleteAppleAccountRecord, deleteHostSession, readAppleAccount, readHostSession, saveAppleAccount, saveHostSession, type Host } from "./signIns.js";
+import { assertReviewAccount, deletePasswordAccount } from "./passwordSignIn.js";
+import { allowSignIn } from "./signInLimit.js";
 import { deleteHostAccount, redis } from "./store.js";
 
 export const APP_SCHEME = "shulchan";
 const CODE_SECONDS = 60;
-const SIGN_IN_WINDOW_SECONDS = 10 * 60;
 const CHALLENGE = /^[A-Za-z0-9_-]{43}$/;
-
-function signInLimit() {
-  const value = Number(process.env.SIGN_IN_LIMIT ?? 10);
-  return Number.isInteger(value) && value > 0 ? value : 10;
-}
-
-/** Each start keeps a key until Google sends the user back, so this caps how many one address can create. */
-async function allowSignIn(ip: string) {
-  const key = `signin:${ip}`;
-  const count = await redis.incr(key);
-  if (count === 1) await redis.expire(key, SIGN_IN_WINDOW_SECONDS);
-  return count <= signInLimit();
-}
 
 type Pending = { back: string; challenge: string };
 
@@ -110,6 +98,7 @@ function assertAppleKey(env: NodeJS.ProcessEnv) {
 
 /** Checked at startup, so a bad production config stops the deploy instead of failing quietly. */
 export function assertSafeAuthConfig(env: NodeJS.ProcessEnv = process.env) {
+  assertReviewAccount(env);
   if (env.NODE_ENV !== "production") return;
   // AUTH_UPSTREAM turns any token the upstream accepts into a signed-in host.
   if (env.AUTH_UPSTREAM) throw new Error("AUTH_UPSTREAM must not be set when NODE_ENV=production");
@@ -454,6 +443,7 @@ authRouter.delete("/auth/account", async (req, res) => {
   const token = header?.startsWith("Bearer ") ? header.slice(7) : "";
   await deleteAppleAccount(host.sub);
   await deleteHostAccount(host.email, token);
+  await deletePasswordAccount(host.sub);
   res.json({ ok: true });
 });
 

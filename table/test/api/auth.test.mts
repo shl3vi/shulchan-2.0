@@ -160,3 +160,62 @@ test("logging out ends this device's sign-in on the server, and only this one", 
   assert.equal((await call("/auth/logout", { method: "POST", headers: phone.auth })).status, 200);
   assert.equal((await call("/auth/logout", { method: "POST" })).status, 200);
 });
+
+const REVIEW = { username: "reviewer", password: "review-password-for-tests" };
+
+test("the review account signs in with its username and password, and gets a host session", async () => {
+  const response = await call("/auth/password", { ip: newIp(), body: { username: "Reviewer ", password: REVIEW.password } });
+  assert.equal(response.status, 200);
+  assert.match(response.json.token, /^[a-f0-9]{64}$/);
+  assert.equal(response.json.email, "reviewer");
+  assert.equal(response.json.name, "Store Reviewer");
+  const host = await call("/auth/host", { headers: { authorization: `Bearer ${response.json.token}` } });
+  assert.deepEqual(host.json, { email: "reviewer", name: "Store Reviewer" });
+  // Only an Argon2id hash is stored, never the password.
+  const stored = await db.query("SELECT password_hash FROM password_accounts WHERE username = 'reviewer'");
+  assert.match(stored.rows[0].password_hash, /^\$argon2id\$/);
+  assert.ok(!JSON.stringify(stored.rows).includes(REVIEW.password));
+});
+
+test("a wrong password and an unknown username get the same answer", async () => {
+  const wrongPassword = await call("/auth/password", { ip: newIp(), body: { username: REVIEW.username, password: "not-it" } });
+  const unknownUser = await call("/auth/password", { ip: newIp(), body: { username: "nobody-here", password: REVIEW.password } });
+  const malformed = await call("/auth/password", { ip: newIp(), body: { username: "has@sign", password: "x" } });
+  for (const response of [wrongPassword, unknownUser, malformed]) {
+    assert.equal(response.status, 401);
+    assert.deepEqual(response.json, { error: "Wrong username or password", code: "sign-in-wrong" });
+  }
+});
+
+test("password sign-in counts toward the per-address sign-in limit", async () => {
+  const ip = newIp();
+  for (let i = 0; i < 3; i++) {
+    assert.equal((await call("/auth/password", { ip, body: { username: "nobody-here", password: "x" } })).status, 401);
+  }
+  const over = await call("/auth/password", { ip, body: REVIEW });
+  assert.equal(over.status, 429);
+  assert.equal(over.json.code, "sign-in-attempts");
+});
+
+test("repeated misses lock a username from that address, even with the right password", async () => {
+  const ip = newIp();
+  await redis.set(`pwsignin-fail:${REVIEW.username}:${ip}`, "5", { EX: 60 });
+  assert.equal((await call("/auth/password", { ip, body: { ...REVIEW, password: "still-wrong" } })).status, 401);
+  assert.equal((await call("/auth/password", { ip: newIp(), body: REVIEW })).status, 200, "another address still gets in");
+  await redis.del(`signin:${ip}`);
+  const locked = await call("/auth/password", { ip, body: REVIEW });
+  assert.equal(locked.status, 429);
+  await redis.del([`pwsignin-fail:${REVIEW.username}:${ip}`, `pwsignin-lock:${REVIEW.username}:${ip}`]);
+});
+
+test("deleting the review account signs it out and closes its tables, and it can sign in again", async () => {
+  const first = await call("/auth/password", { ip: newIp(), body: REVIEW });
+  const auth = { authorization: `Bearer ${first.json.token}` };
+  const opened = await call("/api/games", { headers: auth, body: { kind: "poker", smallBlind: 5, buyIn: 500 } });
+  assert.equal(opened.status, 201);
+  assert.equal((await call("/auth/account", { method: "DELETE", headers: auth })).status, 200);
+  assert.equal((await call("/auth/host", { headers: auth })).status, 401);
+  const tables = await db.query("SELECT id FROM tables WHERE record->>'hostEmail' = 'reviewer'");
+  assert.equal(tables.rowCount, 0);
+  assert.equal((await call("/auth/password", { ip: newIp(), body: REVIEW })).status, 200);
+});

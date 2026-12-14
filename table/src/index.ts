@@ -6,6 +6,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { Server } from "socket.io";
 import { APP_SCHEME, assertSafeAuthConfig, authRouter } from "./auth.js";
+import { ensureReviewAccount, passwordSignInRouter } from "./passwordSignIn.js";
 import { debugConfigs, debugRouter, ensureDebugTable } from "./debug.js";
 import { pool } from "./db.js";
 import { engineToken } from "./engines.js";
@@ -36,6 +37,7 @@ setNameExtras(nameTerms.embedded, nameTerms.words);
 installAnalytics();
 installCrashHandlers();
 await connectRedis();
+await ensureReviewAccount();
 // Before the first expiry pass: time the server or an engine was down is given back to tables first.
 await startAliveNotes();
 whenExpiring(async () => ((await catchUpServer()) ? downGames() : null));
@@ -86,6 +88,7 @@ app.use(cors);
 app.use(rateLimit);
 app.use(express.json({ limit: "8kb" }));
 app.use(authRouter);
+app.use(passwordSignInRouter);
 async function answers(run: () => Promise<unknown>) {
   try {
     await Promise.race([

@@ -75,6 +75,19 @@ export async function connectPostgres() {
       updated_at timestamptz NOT NULL DEFAULT now()
     )
   `);
+  // Accounts that sign in with a username and password. Only an Argon2id hash of the password is kept (passwordHash.ts).
+  // The email is optional, for sign-up later: an account without one is known to the tables by its username.
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS password_accounts (
+      username text PRIMARY KEY,
+      password_hash text NOT NULL,
+      email text,
+      name text,
+      created_at timestamptz NOT NULL DEFAULT now(),
+      updated_at timestamptz NOT NULL DEFAULT now()
+    )
+  `);
+  await pool.query("CREATE UNIQUE INDEX IF NOT EXISTS password_accounts_email ON password_accounts (lower(email)) WHERE email IS NOT NULL");
   // The last time each part could take moves: "server", and "engine:<kind>" for each game's engine.
   await pool.query(`
     CREATE TABLE IF NOT EXISTS alive (

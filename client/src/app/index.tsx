@@ -8,7 +8,7 @@ import * as WebBrowser from "expo-web-browser";
 import { StatusBar } from "expo-status-bar";
 import { Redirect, useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { appleNonce, endHostSession, hostSession, isWeb, redeemHostCode, signInUrl, signInWithApple } from "@/game/api";
+import { appleNonce, endHostSession, hostSession, isWeb, redeemHostCode, signInUrl, signInWithApple, signInWithPassword } from "@/game/api";
 import { useGameSession } from "@/game/GameSession";
 import { loadHost, saveHost, type Host } from "@/game/hostStore";
 import { nameProblem, playerName } from "@/game/name";
@@ -19,6 +19,7 @@ import { gameList, games, type GameKind } from "@/games/registry";
 import { isRtl, LOCALES, LOCALE_LABEL, locale, setLocale, subscribeLocale, t } from "@/i18n";
 import { BottomSheet } from "@/ui/BottomSheet";
 import { ConfirmDialog } from "@/ui/ConfirmDialog";
+import { PasswordSignIn } from "@/ui/PasswordSignIn";
 import { errorCode, errorText } from "@/game/errors";
 
 WebBrowser.maybeCompleteAuthSession();
@@ -156,6 +157,20 @@ function AppHome() {
       await saveHost(next);
     } catch (cause) {
       if (cause && typeof cause === "object" && "code" in cause && cause.code === "ERR_REQUEST_CANCELED") return;
+      setError(errorText(cause));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function signInPassword(username: string, password: string) {
+    setError(null);
+    setBusy(true);
+    try {
+      const next = await signInWithPassword(username, password);
+      setHost(next);
+      await saveHost(next);
+    } catch (cause) {
       setError(errorText(cause));
     } finally {
       setBusy(false);
@@ -401,6 +416,7 @@ function AppHome() {
               </Pressable>
             ) : null}
           </View>
+          <PasswordSignIn busy={busy} onSubmit={signInPassword} />
           {error ? <Text style={styles.error}>{error}</Text> : null}
         </View>
       ) : null}

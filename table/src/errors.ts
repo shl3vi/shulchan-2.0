@@ -57,6 +57,8 @@ export const REFUSAL = {
   appleRefused: "apple-refused",
   appleUnavailable: "apple-unavailable",
   appleNoEmail: "apple-no-email",
+  /** The username or the password is wrong. Never says which. */
+  signInWrong: "sign-in-wrong",
 } as const;
 
 export type RefusalCode = (typeof REFUSAL)[keyof typeof REFUSAL];

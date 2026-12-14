@@ -47,6 +47,7 @@ const SHARED: Record<string, MessageKey> = {
   "apple-refused": "errAppleRefused",
   "apple-unavailable": "errAppleUnavailable",
   "apple-no-email": "errAppleNoEmail",
+  "sign-in-wrong": "errSignInWrong",
 };
 
 /** The player's words for a code: the game's own list first, then the shared one, then "something went wrong". */

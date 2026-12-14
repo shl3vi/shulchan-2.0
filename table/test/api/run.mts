@@ -13,6 +13,7 @@ import { readdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import pg from "pg";
 import { createClient } from "redis";
+import { hashPassword } from "../../src/passwordHash.ts";
 
 const root = fileURLToPath(new URL("../../../", import.meta.url));
 const here = fileURLToPath(new URL(".", import.meta.url));
@@ -135,6 +136,10 @@ try {
     DEBUG_TABLE_ID: "",
     DEBUG_DASHBOARD_ID: "",
     AUTH_UPSTREAM: "",
+    // The store review account, signed in with a username and password. auth.test.mts knows the password.
+    REVIEW_ACCOUNT_USERNAME: "reviewer",
+    REVIEW_ACCOUNT_PASSWORD_HASH: await hashPassword("review-password-for-tests"),
+    REVIEW_ACCOUNT_NAME: "Store Reviewer",
   });
   await waitForHealth("table", ports.table, table);
 

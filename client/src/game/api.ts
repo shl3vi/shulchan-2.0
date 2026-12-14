@@ -62,6 +62,11 @@ export function signInWithApple(identityToken: string, nonce: string, name?: str
   });
 }
 
+/** Username and password sign-in. Sent only over HTTPS; the server keeps nothing but an Argon2id hash of the password. */
+export function signInWithPassword(username: string, password: string) {
+  return post<{ token: string; email: string; name?: string }>("/auth/password", { username: username.trim(), password });
+}
+
 /** The redirect carries a one-time code. Two screens can redeem the same code; only one request is sent. */
 export function redeemHostCode(code: string) {
   const existing = pendingCodes.get(code);

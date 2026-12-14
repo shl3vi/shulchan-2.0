@@ -83,6 +83,40 @@ export async function deleteAppleAccountRecord(sub: string) {
   await pool.query("DELETE FROM apple_accounts WHERE sub = $1", [sub]);
 }
 
+export type PasswordAccount = { username: string; passwordHash: string; email?: string; name?: string };
+
+export async function readPasswordAccount(username: string): Promise<PasswordAccount | null> {
+  const found = await pool.query<{ username: string; password_hash: string; email: string | null; name: string | null }>(
+    "SELECT username, password_hash, email, name FROM password_accounts WHERE username = $1",
+    [username],
+  );
+  const row = found.rows[0];
+  if (!row) return null;
+  return { username: row.username, passwordHash: row.password_hash, ...(row.email ? { email: row.email } : {}), ...(row.name ? { name: row.name } : {}) };
+}
+
+/** Creates the account, or replaces its password hash, email and name. */
+export async function savePasswordAccount(account: PasswordAccount) {
+  await pool.query(
+    `INSERT INTO password_accounts (username, password_hash, email, name) VALUES ($1, $2, $3, $4)
+     ON CONFLICT (username) DO UPDATE
+       SET password_hash = EXCLUDED.password_hash, email = EXCLUDED.email, name = EXCLUDED.name, updated_at = now()`,
+    [account.username, account.passwordHash, account.email ?? null, account.name ?? null],
+  );
+}
+
+/** Replaces the hash only if it is still the one that was checked, so two sign-ins at once can't undo a change. */
+export async function replacePasswordHash(username: string, previous: string, next: string) {
+  await pool.query(
+    "UPDATE password_accounts SET password_hash = $3, updated_at = now() WHERE username = $1 AND password_hash = $2",
+    [username, previous, next],
+  );
+}
+
+export async function deletePasswordAccountRecord(username: string) {
+  await pool.query("DELETE FROM password_accounts WHERE username = $1", [username]);
+}
+
 /**
  * Sign-ins used to live in Redis as `host:<token>` and `apple:<sub>`. Copies any left there into Postgres
  * and removes them, so hosts signed in before this change, store reviewers included, stay signed in.

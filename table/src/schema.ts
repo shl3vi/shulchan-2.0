@@ -42,6 +42,14 @@ export const appleBody = z.object({
   name: z.string().trim().min(1).max(80).optional(),
 }).strict();
 
+/** Lowercase letters, digits, dot, dash and underscore. No "@", so a username can never look like an email. */
+export const USERNAME = /^[a-z0-9._-]{3,32}$/;
+
+export const passwordSignInBody = z.object({
+  username: z.string().trim().toLowerCase().regex(USERNAME),
+  password: z.string().min(1).max(256),
+}).strict();
+
 export const playerBody = z.object({
   playerId: z.string().min(1),
 }).strict();

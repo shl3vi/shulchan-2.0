@@ -45,6 +45,8 @@ CI (`.github/workflows/ci.yml`) runs the typecheck of every engine and the table
 
 Railway hosts Redis, Postgres, the table service (`shulchan-server`), and one engine service per game. The engines have no public domain. The table reaches them on Railway's private network and sends `ENGINE_TOKEN`, the same value set on every service. The poker engine checks each betting action, the backgammon engine rolls the dice and checks every move, the dice engine rolls and scores every box, and the tiles engine shuffles, deals and checks every set on the table. `/health` fails only when Redis or Postgres is down; each engine is reported on its own. A phone only sends what the player wants to do. The table stores the result. Set `LIVEKIT_URL`, `LIVEKIT_API_KEY`, and `LIVEKIT_API_SECRET` on the table service from the LiveKit Cloud project. Video cannot run on Railway.
 
+Store reviewers sign in with a username and password, under Google and Apple, because they can't use their own accounts. There is no sign-up: the account comes from `REVIEW_ACCOUNT_USERNAME` and `REVIEW_ACCOUNT_PASSWORD_HASH` (and optional `REVIEW_ACCOUNT_NAME`) on the table service, written to `password_accounts` at every start. Only an Argon2id hash is ever stored; make one with `npm run hash-password --prefix table`, which reads the password from stdin. To change the password, replace the hash and restart. Deleting the account in the app removes its tables and sign-ins, then the account is made again, empty, for the next reviewer.
+
 Time the server or an engine was down is given back to tables, so an outage does not close them. `docs/runbook.md` says what happens on its own when something is down, and what to do by hand.
 
 An installable APK, from `client/`:
