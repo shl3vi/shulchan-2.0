@@ -15,7 +15,7 @@
     </div>
     <!-- One link per section. -->
     <nav aria-label="Sections">
-      <a class="nav-link" href="/" aria-current="page">
+      <a class="nav-link" href="/" data-view aria-current="page">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21V4m0 0h11l-1.5 4L16 12H5"/></svg>
         <span>Reports</span>
       </a>
@@ -26,7 +26,7 @@
     </div>
   </aside>
 
-  <main class="content">
+  <main id="list" class="content">
     <header class="page-head">
       <h1>Reports</h1>
       <p id="count" class="count" role="status"></p>
@@ -35,7 +35,7 @@
     <section class="card" aria-label="Player reports">
       <form id="filters" class="filters">
         <label class="grow">Search
-          <input type="search" name="search" placeholder="Player name, table or device ID" maxlength="100" autocomplete="off">
+          <input type="search" name="search" placeholder="Player, note, table or device ID" maxlength="100" autocomplete="off">
         </label>
         <label>Reason
           <select name="reason">
@@ -57,6 +57,7 @@
               <th data-sort="time"><button type="button">Time</button></th>
               <th data-sort="reported"><button type="button">Reported player</button></th>
               <th data-sort="reason"><button type="button">Reason</button></th>
+              <th>Note</th>
               <th data-sort="reporter"><button type="button">Reported by</button></th>
               <th data-sort="table"><button type="button">Table</button></th>
             </tr>
@@ -72,6 +73,39 @@
         <button id="next" type="button" class="quiet" disabled>Next</button>
       </footer>
     </section>
+  </main>
+
+  <main id="report" class="content" hidden>
+    <a class="back" href="/" data-view>← All reports</a>
+    <h1 id="report-title" tabindex="-1">Report</h1>
+    <p id="report-message" class="message" role="status" hidden></p>
+    <div id="report-body">
+      <section class="card panel" aria-labelledby="what">
+        <h2 id="what">What happened</h2>
+        <p id="report-note" class="note" dir="auto"></p>
+        <dl id="report-facts" class="facts"></dl>
+      </section>
+      <div class="pair">
+        <section class="card panel" aria-labelledby="reported-head">
+          <h2 id="reported-head">Reported player</h2>
+          <dl id="reported-facts" class="facts"></dl>
+        </section>
+        <section class="card panel" aria-labelledby="reporter-head">
+          <h2 id="reporter-head">Reported by</h2>
+          <dl id="reporter-facts" class="facts"></dl>
+        </section>
+      </div>
+      <section class="card" aria-labelledby="others-head">
+        <h2 id="others-head" class="card-head">Other reports about this player</h2>
+        <div class="table-wrap" tabindex="0" role="region" aria-label="Other reports about this player">
+          <table>
+            <thead><tr><th>Time</th><th>Name at the time</th><th>Reason</th><th>Note</th><th>Reported by</th><th>Table</th></tr></thead>
+            <tbody id="others"></tbody>
+          </table>
+          <p id="others-message" class="message" hidden></p>
+        </div>
+      </section>
+    </div>
   </main>
   <script src="/assets/admin.js"></script>
 </body>

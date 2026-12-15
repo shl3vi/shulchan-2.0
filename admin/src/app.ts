@@ -4,7 +4,7 @@ import express, { type ErrorRequestHandler } from "express";
 import helmet from "helmet";
 import type { Pool } from "pg";
 import { createAuth, type SignIn } from "./auth.js";
-import { findReports, reportsQuery } from "./reports.js";
+import { findReports, readReport, reportsQuery } from "./reports.js";
 
 const publicDir = fileURLToPath(new URL("../public", import.meta.url));
 
@@ -56,8 +56,15 @@ export function createApp(options: { pool: Pool } & SignIn) {
     res.json(await findReports(pool, query.data));
   });
 
+  app.get("/api/reports/:id", async (req, res) => {
+    const found = await readReport(pool, req.params.id);
+    if (found) res.json(found);
+    else res.status(404).json({ error: "Not found" });
+  });
+
   app.use("/assets", express.static(publicDir, { index: false, cacheControl: false }));
-  app.get("/", (req, res) => {
+  // The page reads its own address and shows the list or the report.
+  app.get(["/", "/reports/:id"], (req, res) => {
     res.sendFile(join(publicDir, auth.adminOf(req) ? "admin.html" : "sign-in.html"), { cacheControl: false });
   });
   app.use((_req, res) => {

@@ -32,7 +32,8 @@ form.addEventListener("submit", async (event) => {
       body: JSON.stringify({ username, password }),
     });
     if (response.ok) {
-      location.replace("/");
+      // The same address now answers with the page that was asked for.
+      location.reload();
       return;
     }
     say((await response.json()).problem ?? "offline");

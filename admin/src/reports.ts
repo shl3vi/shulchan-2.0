@@ -33,8 +33,12 @@ export type Report = {
   reportedKey: string;
   reportedName: string;
   reason: string;
+  note: string | null;
   createdAt: Date;
 };
+
+const COLUMNS = `id, table_id AS "tableId", reporter_key AS "reporterKey", reporter_name AS "reporterName",
+  reported_key AS "reportedKey", reported_name AS "reportedName", reason, note, created_at AS "createdAt"`;
 
 /** A person types `50%` to find "50%", not everything. */
 function contains(text: string) {
@@ -48,7 +52,7 @@ export async function findReports(pool: Pool, query: ReportsQuery) {
 
   if (query.search) {
     const like = value(contains(query.search));
-    const columns = ["reported_name", "reporter_name", "table_id", "reported_key", "reporter_key"];
+    const columns = ["reported_name", "reporter_name", "table_id", "reported_key", "reporter_key", "note"];
     where.push(`(${columns.map((column) => `${column} ILIKE ${like}`).join(" OR ")})`);
   }
   if (query.reason) where.push(`reason = ${value(query.reason)}`);
@@ -65,12 +69,35 @@ export async function findReports(pool: Pool, query: ReportsQuery) {
   // Equal names or reasons fall back to the newest first, and the id keeps pages from overlapping.
   const order = query.sort === "time" ? `created_at ${direction}, id` : `${SORT[query.sort]} ${direction}, created_at DESC, id`;
   const found = await pool.query<Report>(
-    `SELECT id, table_id AS "tableId", reporter_key AS "reporterKey", reporter_name AS "reporterName",
-            reported_key AS "reportedKey", reported_name AS "reportedName", reason, created_at AS "createdAt"
+    `SELECT ${COLUMNS}
      FROM reports ${filter}
      ORDER BY ${order}
      LIMIT ${PAGE_SIZE} OFFSET ${(page - 1) * PAGE_SIZE}`,
     values,
   );
   return { reports: found.rows, total, page, pages };
+}
+
+/** One report, with what is known about both players from every other report. A player is a device, whatever name it used. */
+export async function readReport(pool: Pool, id: string) {
+  const found = await pool.query<Report>(`SELECT ${COLUMNS} FROM reports WHERE id = $1`, [id]);
+  const report = found.rows[0];
+  if (!report) return null;
+  const [others, reported, reporter] = await Promise.all([
+    pool.query<Report>(
+      `SELECT ${COLUMNS} FROM reports WHERE reported_key = $1 AND id <> $2 ORDER BY created_at DESC, id LIMIT ${PAGE_SIZE}`,
+      [report.reportedKey, id],
+    ),
+    pool.query<{ reports: number; reporters: number; names: string[] }>(
+      `SELECT count(*)::int AS reports, count(DISTINCT reporter_key)::int AS reporters, array_agg(DISTINCT reported_name) AS names
+       FROM reports WHERE reported_key = $1`,
+      [report.reportedKey],
+    ),
+    pool.query<{ reports: number; players: number; names: string[] }>(
+      `SELECT count(*)::int AS reports, count(DISTINCT reported_key)::int AS players, array_agg(DISTINCT reporter_name) AS names
+       FROM reports WHERE reporter_key = $1`,
+      [report.reporterKey],
+    ),
+  ]);
+  return { report, others: others.rows, reported: reported.rows[0]!, reporter: reporter.rows[0]! };
 }

@@ -31,6 +31,7 @@ async function get(path) {
   const response = await fetch(path);
   // The session ran out: the server answers the same address with the sign-in page.
   if (response.status === 401) location.reload();
+  if (response.status === 404) return null;
   if (!response.ok) throw new Error(String(response.status));
   return response.json();
 }
@@ -61,12 +62,35 @@ function person(name, key) {
 
 function row(report) {
   const line = element("tr");
+  const link = element("a");
+  link.href = `/reports/${encodeURIComponent(report.id)}`;
+  link.append(timeOf(report));
+  const note = element("div", report.note ?? "", "preview");
+  note.dir = "auto";
+  line.append(
+    cell(link),
+    person(report.reportedName, report.reportedKey),
+    cell(reasonOf(report)),
+    cell(note),
+    person(report.reporterName, report.reporterKey),
+    cell(element("span", report.tableId, "id")),
+  );
+  // The whole row opens the report. The link is what the keyboard and "open in new tab" use.
+  line.addEventListener("click", (event) => {
+    if (event.target.closest("a") || String(getSelection())) return;
+    open(link.href);
+  });
+  return line;
+}
+
+function timeOf(report) {
   const time = element("time", timeFormat.format(new Date(report.createdAt)));
   time.dateTime = report.createdAt;
-  const reason = element("span", REASONS[report.reason] ?? report.reason, "tag");
-  const table = element("span", report.tableId, "id");
-  line.append(cell(time), person(report.reportedName, report.reportedKey), cell(reason), person(report.reporterName, report.reporterKey), cell(table));
-  return line;
+  return time;
+}
+
+function reasonOf(report) {
+  return element("span", REASONS[report.reason] ?? report.reason, "tag");
 }
 
 function say(text) {
@@ -135,5 +159,92 @@ $("sign-out").addEventListener("click", async () => {
   location.reload();
 });
 
+/** Pairs of a label and its value, where a value is text or an element. */
+function facts(list, pairs) {
+  list.replaceChildren(...pairs.map(([label, value]) => {
+    const group = element("div");
+    const answer = element("dd");
+    answer.append(value);
+    group.append(element("dt", label), answer);
+    return group;
+  }));
+}
+
+function names(list, current) {
+  const others = list.filter((name) => name !== current);
+  const line = element("span");
+  others.forEach((name, i) => line.append(i ? ", " : "", element("bdi", name)));
+  return others.length ? line : "None";
+}
+
+const count = (n, one, many) => `${numberFormat.format(n)} ${n === 1 ? one : many}`;
+
+async function loadReport(id) {
+  const turn = ++latest;
+  const message = $("report-message");
+  $("report-body").hidden = true;
+  message.hidden = true;
+  $("report-title").textContent = "Report";
+  let result;
+  try {
+    result = await get(`/api/reports/${encodeURIComponent(id)}`);
+  } catch {
+    result = undefined;
+  }
+  if (turn !== latest) return;
+  if (!result) {
+    message.textContent = result === null ? "This report doesn't exist." : "Couldn't load the report. Refresh the page to try again.";
+    message.hidden = false;
+    return;
+  }
+  const { report, others, reported, reporter } = result;
+  $("report-title").replaceChildren("Report about ", element("bdi", report.reportedName));
+  $("report-note").textContent = report.note ?? "The player didn't write a note.";
+  $("report-note").classList.toggle("empty", !report.note);
+  facts($("report-facts"), [["Reason", reasonOf(report)], ["Time", timeOf(report)], ["Table", element("span", report.tableId, "id")]]);
+  facts($("reported-facts"), [
+    ["Name", element("bdi", report.reportedName)],
+    ["Other names used", names(reported.names, report.reportedName)],
+    ["Reported", `${count(reported.reports, "time", "times")} by ${count(reported.reporters, "player", "players")}`],
+    ["Device ID", element("span", report.reportedKey, "id")],
+  ]);
+  facts($("reporter-facts"), [
+    ["Name", element("bdi", report.reporterName)],
+    ["Other names used", names(reporter.names, report.reporterName)],
+    ["Has sent", `${count(reporter.reports, "report", "reports")} about ${count(reporter.players, "player", "players")}`],
+    ["Device ID", element("span", report.reporterKey, "id")],
+  ]);
+  $("others").replaceChildren(...others.map(row));
+  const more = reported.reports - 1 - others.length;
+  $("others-message").textContent = !others.length ? "No other reports about this player." : more > 0 ? `${numberFormat.format(more)} older ones are not shown.` : "";
+  $("others-message").hidden = !$("others-message").textContent;
+  $("report-body").hidden = false;
+}
+
+/** Shows what the address says: the list, or one report. */
+function show() {
+  const id = /^\/reports\/([^/]+)$/.exec(location.pathname)?.[1];
+  $("list").hidden = Boolean(id);
+  $("report").hidden = !id;
+  document.title = `${id ? "Report" : "Reports"} · LOOCHKA admin`;
+  if (id) return loadReport(decodeURIComponent(id));
+  return load();
+}
+
+/** Moves inside the page, so the list keeps its filters for the way back. */
+function open(address) {
+  history.pushState(null, "", address);
+  void show();
+  scrollTo(0, 0);
+  if (!$("report").hidden) $("report-title").focus();
+}
+addEventListener("popstate", () => void show());
+document.addEventListener("click", (event) => {
+  const link = event.target.closest('a[data-view], a[href^="/reports/"]');
+  if (!link || event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+  event.preventDefault();
+  open(link.href);
+});
+
 get("/api/me").then((me) => { $("who").textContent = me.name; $("who").title = me.name; }, () => {});
-void load();
+void show();

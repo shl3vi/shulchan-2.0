@@ -3,6 +3,15 @@
 import { freshDatabase, report, startSite } from "./site.mjs";
 
 const names = ["Dana", "יוסי כהן", "Иван", "محمد", "<b>bold</b>", "100% real", "Maya_L", "Noa", "Ana Sofía", "A name of 24 characters"];
+const notes = [
+  "He kept shouting at everyone after losing a hand.\nWe asked him to stop twice.",
+  undefined,
+  "'; DROP TABLE reports; --",
+  "המצלמה שלו הראתה משהו לא מתאים",
+  "<img src=x onerror=alert(1)>",
+  "x".repeat(300),
+];
+const key = (i: number) => `${(0x3f2a91c7 + (i % 4) * 0x1111).toString(16)}-bbbb-4bbb-8bbb-bbbbbbbbbbbb`;
 const reasons = ["name", "camera", "microphone"];
 const { writer, url } = await freshDatabase("shulchan_admin_preview");
 for (let i = 0; i < 137; i++) {
@@ -13,7 +22,9 @@ for (let i = 0; i < 137; i++) {
     reason: reasons[(i * 5) % 3]!,
     table: `${(48213 + i * 7919) % 900000 + 100000}`,
     at: new Date(Date.now() - i * 5.3 * 60 * 60 * 1000).toISOString(),
-    key: `${(0x3f2a91c7 + (i % names.length) * 0x1111).toString(16)}-bbbb-4bbb-8bbb-bbbbbbbbbbbb`,
+    key: key(i),
+    reporterKey: key(i * 3 + 1),
+    note: notes[i % notes.length],
   });
 }
 await writer.end();

@@ -9,6 +9,7 @@ const ADMIN = "admin@example.com";
 let site: Awaited<ReturnType<typeof startSite>>;
 let session = "";
 let url = "";
+const NOTE = "'); DROP TABLE reports; --";
 const LOGIN = { username: "boss", password: "a test password" };
 
 const cookieOf = (response: Response, name: string) =>
@@ -34,7 +35,7 @@ before(async () => {
   const { writer } = database;
   url = database.url;
   await report(writer, { id: "old", reported: "Dana", reason: "camera", at: "2026-12-01T10:00:00Z" });
-  await report(writer, { id: "new", reported: "bob", reporter: "Zoe", reason: "name", at: "2026-12-03T10:00:00Z", table: "777" });
+  await report(writer, { id: "new", reported: "bob", reporter: "Zoe", reason: "name", at: "2026-12-03T10:00:00Z", table: "777", note: NOTE });
   await report(writer, { id: "mid", reported: "100% me", reason: "microphone", at: "2026-12-02T10:00:00Z", key: "deadbeef-bbbb-4bbb-8bbb-bbbbbbbbbbbb" });
   await writer.end();
   site = await startSite({ url, admins: [ADMIN], login: LOGIN });
@@ -160,6 +161,27 @@ test("filters narrow the list, alone and together", async () => {
   assert.deepEqual((await list({ from: "2026-12-02T10:00:00.000Z", to: "2026-12-03T10:00:00.000Z" })).ids, ["mid"]);
   assert.deepEqual((await list({ search: "dana", reason: "name" })).ids, []);
   assert.equal((await list({ page: "9" })).page, 1);
+});
+
+test("one report opens with its note and what else is known about both players", async () => {
+  const response = await open("/api/reports/new", session);
+  assert.equal(response.status, 200);
+  const found = (await response.json()) as any;
+  assert.equal(found.report.note, NOTE);
+  assert.equal(found.report.reportedName, "bob");
+  assert.deepEqual(found.others.map((each: { id: string }) => each.id), ["old"], "the same device under another name, and not itself");
+  assert.deepEqual(found.reported, { reports: 2, reporters: 1, names: ["Dana", "bob"].sort() });
+  assert.deepEqual(found.reporter, { reports: 3, players: 2, names: ["Reporter", "Zoe"] });
+  assert.deepEqual((await list({ search: "drop table" })).ids, ["new"]);
+});
+
+test("a report that isn't there, or a made-up address, is just not found", async () => {
+  for (const id of ["nope", "' OR '1'='1", "new'; DROP TABLE reports; --"]) {
+    assert.equal((await open(`/api/reports/${encodeURIComponent(id)}`, session)).status, 404);
+  }
+  assert.equal((await open("/api/reports/new")).status, 401);
+  assert.match(await (await open("/reports/new")).text(), /Sign in with Google/);
+  assert.match(await (await open("/reports/new", session)).text(), /All reports/);
 });
 
 test("the database refuses writes from this service", async () => {

@@ -29,22 +29,24 @@ export async function freshDatabase(name: string) {
       reported_key text NOT NULL,
       reported_name text NOT NULL,
       reason text NOT NULL,
-      created_at timestamptz NOT NULL DEFAULT now()
+      created_at timestamptz NOT NULL DEFAULT now(),
+      note text
     )
   `);
   return { writer, url: url.toString() };
 }
 
-export async function report(writer: pg.Client, fields: { id: string; reported: string; reporter?: string; reason?: string; table?: string; at: string; key?: string }) {
-  await writer.query("INSERT INTO reports VALUES ($1, $2, $3, $4, $5, $6, $7, $8)", [
+export async function report(writer: pg.Client, fields: { id: string; reported: string; reporter?: string; reason?: string; table?: string; at: string; key?: string; reporterKey?: string; note?: string }) {
+  await writer.query("INSERT INTO reports VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)", [
     fields.id,
     fields.table ?? "table-1",
-    "11111111-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    fields.reporterKey ?? "11111111-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
     fields.reporter ?? "Reporter",
     fields.key ?? "22222222-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
     fields.reported,
     fields.reason ?? "name",
     fields.at,
+    fields.note ?? null,
   ]);
 }
 

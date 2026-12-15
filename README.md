@@ -43,7 +43,7 @@ CI (`.github/workflows/ci.yml`) runs the typecheck of every engine and the table
 
 ## Admin site
 
-`admin/` is a small site of its own for running LOOCHKA: a sidebar of sections, today only **Reports** (what players reported, newest first, with search, filters and sorting). It is its own Railway service (`admin`) at that service's Railway address, and is never served from loochka.com.
+`admin/` is a small site of its own for running LOOCHKA: a sidebar of sections, today only **Reports** (what players reported, newest first, with search, filters and sorting). A report opens with the player's note and everything else reported about the same device. It is its own Railway service (`admin`) at that service's Railway address, and is never served from loochka.com.
 
 - There are two ways to sign in, and the page offers only the ones that are set up:
   - A username and password: `ADMIN_USERNAME` and `ADMIN_PASSWORD_HASH`. Make the hash with `npm run hash-password --prefix table`; the password itself is never on the server. Five wrong tries lock that address out for 15 minutes.
