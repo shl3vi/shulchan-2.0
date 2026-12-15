@@ -1,9 +1,11 @@
 import { randomBytes, timingSafeEqual } from "node:crypto";
-import { Router, type Request, type RequestHandler, type Response } from "express";
+import express, { Router, type Request, type RequestHandler, type Response } from "express";
 import type { IdentityProvider } from "./google.js";
+import { signInBody, type PasswordSignIn } from "./password.js";
 
 /**
- * Sign-in for the admin site: Google says who you are, and ADMIN_EMAILS says whether you may come in.
+ * Two ways into the admin site. Google says who you are, and ADMIN_EMAILS says whether you may come in. Or the one
+ * username and password set on the service (password.ts). A way that isn't set up is neither shown nor accepted.
  *
  * Sessions live in memory. This is one small process, so a restart only means signing in again, and nothing
  * that could be used to sign in is ever stored. The cookies can't be read by scripts and are sent over HTTPS only.
@@ -35,31 +37,63 @@ export function readAdmins(value: string | undefined) {
   return new Set((value ?? "").split(",").map((email) => email.trim().toLowerCase()).filter(Boolean));
 }
 
-export function createAuth(options: { provider: IdentityProvider; admins: ReadonlySet<string> }) {
-  const { provider, admins } = options;
-  const sessions = new Map<string, { email: string; expires: number }>();
+export type SignIn = { provider: IdentityProvider; admins: ReadonlySet<string>; password: PasswordSignIn | null };
+
+export function createAuth(options: SignIn) {
+  const { provider, admins, password } = options;
+  const sessions = new Map<string, { name: string; expires: number }>();
+
+  function startSession(res: Response, name: string) {
+    const now = Date.now();
+    for (const [token, session] of sessions) if (session.expires <= now) sessions.delete(token);
+    const token = randomBytes(32).toString("base64url");
+    sessions.set(token, { name, expires: now + SESSION_MS });
+    res.cookie(SESSION, token, { ...COOKIE, maxAge: SESSION_MS });
+  }
 
   function adminOf(req: Request) {
     const token = readCookie(req, SESSION);
     const session = sessions.get(token);
     if (!session) return null;
-    if (session.expires > Date.now() && admins.has(session.email)) return session.email;
+    if (session.expires > Date.now()) return session.name;
     sessions.delete(token);
     return null;
   }
 
   const requireAdmin: RequestHandler = (req, res, next) => {
-    const email = adminOf(req);
-    if (!email) {
+    const name = adminOf(req);
+    if (!name) {
       res.status(401).json({ error: "Sign in first" });
       return;
     }
-    res.locals.email = email;
+    res.locals.name = name;
     next();
   };
 
   const back = (res: Response, problem: string) => res.redirect(`/?problem=${problem}`);
   const router = Router();
+
+  /** Which ways in the sign-in page should offer. */
+  router.get("/auth/ways", (_req, res) => {
+    res.json({ google: admins.size > 0, password: password !== null });
+  });
+
+  // Only JSON is read, which another site's form can't send, so nobody can be signed in from elsewhere.
+  router.post("/auth/password", express.json({ limit: "2kb" }), async (req, res) => {
+    const body = signInBody.safeParse(req.body);
+    if (!password || !body.success) {
+      res.status(401).json({ problem: "wrong" });
+      return;
+    }
+    const answer = await password(body.data, req.ip ?? "unknown");
+    if (answer === "ok") {
+      startSession(res, body.data.username);
+      res.sendStatus(204);
+      return;
+    }
+    console.warn(`password sign-in: ${answer}`);
+    res.status(answer === "locked" ? 429 : 401).json({ problem: answer });
+  });
 
   router.get("/auth/google", (_req, res) => {
     const state = randomBytes(32).toString("base64url");
@@ -85,11 +119,7 @@ export function createAuth(options: { provider: IdentityProvider; admins: Readon
       return back(res, "refused");
     }
 
-    const now = Date.now();
-    for (const [token, session] of sessions) if (session.expires <= now) sessions.delete(token);
-    const token = randomBytes(32).toString("base64url");
-    sessions.set(token, { email, expires: now + SESSION_MS });
-    res.cookie(SESSION, token, { ...COOKIE, maxAge: SESSION_MS });
+    startSession(res, email);
     res.redirect("/");
   });
 

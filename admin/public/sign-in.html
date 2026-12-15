@@ -12,7 +12,17 @@
     <img src="/assets/icon.png" alt="" width="56" height="56">
     <h1>LOOCHKA admin</h1>
     <p id="problem" class="problem" role="alert" hidden></p>
-    <a class="button" href="/auth/google">Sign in with Google</a>
+    <a id="google" class="button" href="/auth/google" hidden>Sign in with Google</a>
+    <div id="or" class="or" hidden><span>or</span></div>
+    <form id="password-form" class="password-form" method="post" action="/auth/password" hidden>
+      <label>Username
+        <input name="username" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="64" required>
+      </label>
+      <label>Password
+        <input name="password" type="password" autocomplete="current-password" maxlength="256" required>
+      </label>
+      <button type="submit" class="button">Sign in</button>
+    </form>
   </main>
   <script src="/assets/sign-in.js"></script>
 </body>

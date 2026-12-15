@@ -135,5 +135,5 @@ $("sign-out").addEventListener("click", async () => {
   location.reload();
 });
 
-get("/api/me").then((me) => { $("email").textContent = me.email; $("email").title = me.email; }, () => {});
+get("/api/me").then((me) => { $("who").textContent = me.name; $("who").title = me.name; }, () => {});
 void load();

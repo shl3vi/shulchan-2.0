@@ -2,6 +2,9 @@ import type { AddressInfo } from "node:net";
 import pg from "pg";
 import { createApp } from "../src/app.js";
 import { openDatabase } from "../src/db.js";
+import { passwordSignIn } from "../src/password.js";
+// The service whose `hash-password` makes the real hash, so the two can't drift apart.
+import { hashPassword } from "../../table/src/passwordHash.js";
 
 const SERVER = process.env.DATABASE_URL ?? "postgres://shulchan:shulchan@127.0.0.1:5432/shulchan";
 
@@ -46,11 +49,12 @@ export async function report(writer: pg.Client, fields: { id: string; reported: 
 }
 
 /** The real site with Google replaced: the one-time code is the email itself, and an empty one is a refusal. */
-export async function startSite(options: { url: string; admins: string[]; port?: number; signsInAs?: string }) {
+export async function startSite(options: { url: string; admins: string[]; port?: number; signsInAs?: string; login?: { username: string; password: string } }) {
   const pool = openDatabase(options.url);
   const app = createApp({
     pool,
     admins: new Set(options.admins),
+    password: options.login ? passwordSignIn(options.login.username, await hashPassword(options.login.password)) : null,
     provider: {
       signInUrl: (state) => `/auth/callback?${new URLSearchParams({ state, code: options.signsInAs ?? "" })}`,
       emailFor: async (code) => (code.includes("@") ? code : null),

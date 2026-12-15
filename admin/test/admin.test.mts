@@ -2,11 +2,14 @@ import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
 import { readAdmins } from "../src/auth.js";
 import { readIdToken } from "../src/google.js";
+import { readPasswordSignIn } from "../src/password.js";
 import { freshDatabase, report, startSite } from "./site.mjs";
 
 const ADMIN = "admin@example.com";
 let site: Awaited<ReturnType<typeof startSite>>;
 let session = "";
+let url = "";
+const LOGIN = { username: "boss", password: "a test password" };
 
 const cookieOf = (response: Response, name: string) =>
   response.headers.getSetCookie().find((cookie) => cookie.startsWith(`${name}=`))?.split(";")[0] ?? "";
@@ -27,12 +30,14 @@ async function list(query: Record<string, string> = {}) {
 }
 
 before(async () => {
-  const { writer, url } = await freshDatabase("shulchan_admin_test");
+  const database = await freshDatabase("shulchan_admin_test");
+  const { writer } = database;
+  url = database.url;
   await report(writer, { id: "old", reported: "Dana", reason: "camera", at: "2026-12-01T10:00:00Z" });
   await report(writer, { id: "new", reported: "bob", reporter: "Zoe", reason: "name", at: "2026-12-03T10:00:00Z", table: "777" });
   await report(writer, { id: "mid", reported: "100% me", reason: "microphone", at: "2026-12-02T10:00:00Z", key: "deadbeef-bbbb-4bbb-8bbb-bbbbbbbbbbbb" });
   await writer.end();
-  site = await startSite({ url, admins: [ADMIN] });
+  site = await startSite({ url, admins: [ADMIN], login: LOGIN });
   session = cookieOf(await signIn(ADMIN), "__Host-admin");
 });
 after(() => site.close());
@@ -64,6 +69,59 @@ test("a sign-in answer counts only in the browser that asked for it", async () =
     assert.equal(cookieOf(response, "__Host-admin"), "");
   }
   assert.equal((await open("/auth/callback?state=&code=x")).headers.get("location"), "/?problem=expired");
+});
+
+/** Each address has its own count of misses, so each test comes from one of its own. */
+function tryPassword(body: unknown, ip: string, type = "application/json") {
+  return fetch(`${site.address}/auth/password`, {
+    method: "POST",
+    headers: { "content-type": type, "x-forwarded-for": ip },
+    body: typeof body === "string" ? body : JSON.stringify(body),
+  });
+}
+
+test("the right username and password open the reports", async () => {
+  const response = await tryPassword({ ...LOGIN, username: " Boss " }, "10.0.0.1");
+  assert.equal(response.status, 204);
+  const mine = cookieOf(response, "__Host-admin");
+  assert.equal((await open("/api/reports", mine)).status, 200);
+  assert.deepEqual(await (await open("/api/me", mine)).json(), { name: "boss" });
+});
+
+test("a wrong username and a wrong password get the same answer, and no session", async () => {
+  for (const wrong of [{ ...LOGIN, password: "nope" }, { ...LOGIN, username: "nope" }, {}, { ...LOGIN, password: ["x"] }]) {
+    const response = await tryPassword(wrong, "10.0.0.2");
+    assert.equal(response.status, 401);
+    assert.deepEqual(await response.json(), { problem: "wrong" });
+    assert.equal(cookieOf(response, "__Host-admin"), "");
+  }
+});
+
+test("five misses lock that address, even for the right password, and no other", async () => {
+  for (let i = 0; i < 5; i++) assert.equal((await tryPassword({ ...LOGIN, password: "nope" }, "10.0.0.3")).status, 401);
+  assert.equal((await tryPassword(LOGIN, "10.0.0.3")).status, 429);
+  assert.equal((await tryPassword(LOGIN, "10.0.0.4")).status, 204);
+});
+
+test("another site's form can't sign anyone in, and broken JSON is refused quietly", async () => {
+  const form = new URLSearchParams(LOGIN).toString();
+  assert.equal((await tryPassword(form, "10.0.0.5", "application/x-www-form-urlencoded")).status, 401);
+  assert.equal((await tryPassword("{", "10.0.0.5")).status, 400);
+});
+
+test("a way in that isn't set up is neither offered nor accepted", async () => {
+  assert.deepEqual(await (await open("/auth/ways")).json(), { google: true, password: true });
+  const bare = await startSite({ url, admins: [] });
+  try {
+    assert.deepEqual(await (await fetch(`${bare.address}/auth/ways`)).json(), { google: false, password: false });
+    const response = await fetch(`${bare.address}/auth/password`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(LOGIN) });
+    assert.equal(response.status, 401);
+  } finally {
+    await bare.close();
+  }
+  assert.equal(readPasswordSignIn({}), null);
+  assert.throws(() => readPasswordSignIn({ ADMIN_USERNAME: "boss" }), /both/);
+  assert.throws(() => readPasswordSignIn({ ADMIN_USERNAME: "boss", ADMIN_PASSWORD_HASH: "plain text" }), /not an Argon2id hash/);
 });
 
 test("signing out ends the session on the server", async () => {

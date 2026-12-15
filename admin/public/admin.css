@@ -33,7 +33,7 @@ nav { flex: 1; padding: 12px 8px; display: grid; gap: 4px; align-content: start;
 .nav-link[aria-current="page"] { background: #2c3156; color: #fff; }
 .nav-link svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .account { padding: 14px 16px; border-top: 1px solid #262a44; display: grid; gap: 8px; justify-items: start; }
-.email { font-size: 13px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.who { font-size: 13px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .account .quiet { background: transparent; border-color: #3b4066; color: #fff; }
 .account .quiet:hover { background: #1f2340; }
 
@@ -77,13 +77,20 @@ time { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .problem { color: var(--danger); }
 .button { display: block; width: 100%; padding: 12px; border-radius: 10px; background: var(--accent); color: #fff; font-weight: 600; text-decoration: none; }
 .button:hover { background: #4338ca; }
+button.button { border: 0; }
+.button:disabled { opacity: .6; cursor: default; }
+.or { width: 100%; display: flex; align-items: center; gap: 12px; color: var(--muted); font-size: 13px; }
+.or::before, .or::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+.password-form { width: 100%; display: grid; gap: 14px; text-align: start; }
+.password-form label { display: grid; gap: 4px; font-size: 13px; color: var(--muted); }
+.password-form input { height: 44px; padding: 0 12px; border: 1px solid #c9ccdc; border-radius: 10px; background: #fff; color: var(--ink); font-size: 16px; width: 100%; }
 
 @media (max-width: 760px) {
   .admin { grid-template-columns: minmax(0, 1fr); align-content: start; }
   .sidebar { height: auto; position: static; flex-direction: row; flex-wrap: wrap; align-items: center; }
   .brand { border: 0; padding: 12px 16px; }
   .account { border: 0; margin-inline-start: auto; padding: 12px 16px; }
-  .email { display: none; }
+  .who { display: none; }
   nav { flex: 1 0 100%; order: 3; border-top: 1px solid #262a44; grid-auto-flow: column; justify-content: start; padding: 8px; }
   .content { padding: 20px 16px; }
   .table-wrap table { min-width: 720px; }

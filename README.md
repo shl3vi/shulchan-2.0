@@ -45,10 +45,12 @@ CI (`.github/workflows/ci.yml`) runs the typecheck of every engine and the table
 
 `admin/` is a small site of its own for running LOOCHKA: a sidebar of sections, today only **Reports** (what players reported, newest first, with search, filters and sorting). It is its own Railway service (`admin`) at that service's Railway address, and is never served from loochka.com.
 
-- Sign-in is Google, and only the accounts in `ADMIN_EMAILS` (comma-separated) get in. Empty means nobody. It uses the same Google client as the app, so `https://<its Railway address>/auth/callback` has to be one of that client's redirect URIs.
+- There are two ways to sign in, and the page offers only the ones that are set up:
+  - A username and password: `ADMIN_USERNAME` and `ADMIN_PASSWORD_HASH`. Make the hash with `npm run hash-password --prefix table`; the password itself is never on the server. Five wrong tries lock that address out for 15 minutes.
+  - Google, for the accounts in `ADMIN_EMAILS` (comma-separated). It uses the same Google client as the app, so `https://<its Railway address>/auth/callback` has to be one of that client's redirect URIs.
 - It reads the same Postgres as the table service, over connections Postgres keeps read-only.
 - Sessions last 12 hours and live in memory, so a deploy signs everyone out.
-- `npm run dev --prefix admin` opens it on http://localhost:4010 with made-up reports and no Google. `npm test --prefix admin` needs `docker compose up -d postgres`.
+- `npm run dev --prefix admin` opens it on http://localhost:4010 with made-up reports and no real sign-in. `npm test --prefix admin` needs `docker compose up -d postgres`.
 
 A new section is a link in the sidebar of `admin/public/admin.html`, its page, and its route under `/api` in `admin/src/app.ts`, where everything needs a signed-in admin.
 

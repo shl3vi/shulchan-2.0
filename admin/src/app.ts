@@ -3,14 +3,13 @@ import { fileURLToPath } from "node:url";
 import express, { type ErrorRequestHandler } from "express";
 import helmet from "helmet";
 import type { Pool } from "pg";
-import { createAuth } from "./auth.js";
-import type { IdentityProvider } from "./google.js";
+import { createAuth, type SignIn } from "./auth.js";
 import { findReports, reportsQuery } from "./reports.js";
 
 const publicDir = fileURLToPath(new URL("../public", import.meta.url));
 
 /** The whole site, given its database and sign-in, so tests can run it with their own. */
-export function createApp(options: { pool: Pool; provider: IdentityProvider; admins: ReadonlySet<string> }) {
+export function createApp(options: { pool: Pool } & SignIn) {
   const { pool } = options;
   const auth = createAuth(options);
   const app = express();
@@ -46,7 +45,7 @@ export function createApp(options: { pool: Pool; provider: IdentityProvider; adm
 
   app.use("/api", auth.requireAdmin);
   app.get("/api/me", (_req, res) => {
-    res.json({ email: res.locals.email });
+    res.json({ name: res.locals.name });
   });
   app.get("/api/reports", async (req, res) => {
     const query = reportsQuery.safeParse(req.query);
@@ -66,8 +65,11 @@ export function createApp(options: { pool: Pool; provider: IdentityProvider; adm
   });
 
   const failed: ErrorRequestHandler = (error, _req, res, next) => {
-    console.error(error);
+    // A request the parser refused (too big, or not JSON) is the sender's fault, and its body is not for the log.
+    const status = typeof error?.status === "number" && error.status < 500 ? error.status : 500;
+    if (status === 500) console.error(error);
     if (res.headersSent) next(error);
+    else if (status !== 500) res.status(status).json({ error: "Invalid request" });
     else res.status(500).json({ error: "Something went wrong" });
   };
   app.use(failed);

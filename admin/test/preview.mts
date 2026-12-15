@@ -1,4 +1,5 @@
-/** `npm run dev`: the admin site on this computer, with made-up reports and a sign-in that always works. */
+/** `npm run dev`: the admin site on this computer, with made-up reports and a sign-in that always works.
+ * Or sign in as `preview` with the password `preview-only`. */
 import { freshDatabase, report, startSite } from "./site.mjs";
 
 const names = ["Dana", "יוסי כהן", "Иван", "محمد", "<b>bold</b>", "100% real", "Maya_L", "Noa", "Ana Sofía", "A name of 24 characters"];
@@ -17,5 +18,5 @@ for (let i = 0; i < 137; i++) {
 }
 await writer.end();
 const port = Number(process.env.PORT ?? 4010);
-await startSite({ url, admins: ["admin@example.com"], port, signsInAs: "admin@example.com" });
+await startSite({ url, admins: ["admin@example.com"], port, signsInAs: "admin@example.com", login: { username: "preview", password: "preview-only" } });
 console.log(`Admin preview on http://localhost:${port}`);

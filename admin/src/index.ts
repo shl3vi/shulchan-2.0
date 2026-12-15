@@ -2,6 +2,7 @@ import { createApp } from "./app.js";
 import { readAdmins } from "./auth.js";
 import { openDatabase } from "./db.js";
 import { google } from "./google.js";
+import { readPasswordSignIn } from "./password.js";
 
 function required(name: string) {
   const value = process.env[name]?.trim();
@@ -12,12 +13,14 @@ function required(name: string) {
 // Railway sets RAILWAY_PUBLIC_DOMAIN to this service's own address.
 const address = `https://${required("RAILWAY_PUBLIC_DOMAIN")}`;
 const admins = readAdmins(process.env.ADMIN_EMAILS);
-if (admins.size === 0) console.warn("ADMIN_EMAILS is empty: nobody can sign in");
+const password = readPasswordSignIn(process.env);
+if (admins.size === 0 && !password) console.warn("Nobody can sign in: set ADMIN_EMAILS, or ADMIN_USERNAME and ADMIN_PASSWORD_HASH");
 
 const pool = openDatabase(required("DATABASE_URL"));
 const app = createApp({
   pool,
   admins,
+  password,
   provider: google({
     clientId: required("GOOGLE_OAUTH_CLIENT_ID"),
     clientSecret: required("GOOGLE_OAUTH_SECRET"),
