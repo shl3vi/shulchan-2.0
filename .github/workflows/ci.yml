@@ -86,3 +86,34 @@ jobs:
       - name: API tests (sign-in, routes, sockets)
         working-directory: table
         run: npm run test:api
+
+  admin:
+    name: Admin site
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: shulchan
+          POSTGRES_PASSWORD: shulchan
+          POSTGRES_DB: shulchan
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U shulchan"
+          --health-interval 2s
+          --health-timeout 5s
+          --health-retries 20
+    defaults:
+      run:
+        working-directory: admin
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: admin/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - run: npm run typecheck
+      - run: npm test

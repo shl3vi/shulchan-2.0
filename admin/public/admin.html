@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Reports · LOOCHKA admin</title>
+  <link rel="icon" href="/assets/icon.png">
+  <link rel="stylesheet" href="/assets/admin.css">
+</head>
+<body class="admin">
+  <aside class="sidebar">
+    <div class="brand">
+      <img src="/assets/icon.png" alt="" width="32" height="32">
+      <span>LOOCHKA</span>
+    </div>
+    <!-- One link per section. -->
+    <nav aria-label="Sections">
+      <a class="nav-link" href="/" aria-current="page">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21V4m0 0h11l-1.5 4L16 12H5"/></svg>
+        <span>Reports</span>
+      </a>
+    </nav>
+    <div class="account">
+      <span id="email" class="email"></span>
+      <button id="sign-out" type="button" class="quiet">Sign out</button>
+    </div>
+  </aside>
+
+  <main class="content">
+    <header class="page-head">
+      <h1>Reports</h1>
+      <p id="count" class="count" role="status"></p>
+    </header>
+
+    <section class="card" aria-label="Player reports">
+      <form id="filters" class="filters">
+        <label class="grow">Search
+          <input type="search" name="search" placeholder="Player name, table or device ID" maxlength="100" autocomplete="off">
+        </label>
+        <label>Reason
+          <select name="reason">
+            <option value="">All</option>
+            <option value="name">Name</option>
+            <option value="camera">Camera</option>
+            <option value="microphone">Microphone</option>
+          </select>
+        </label>
+        <label>From <input type="date" name="from"></label>
+        <label>To <input type="date" name="to"></label>
+        <button type="reset" class="quiet">Clear</button>
+      </form>
+
+      <div class="table-wrap" tabindex="0" role="region" aria-label="Reports table">
+        <table>
+          <thead>
+            <tr>
+              <th data-sort="time"><button type="button">Time</button></th>
+              <th data-sort="reported"><button type="button">Reported player</button></th>
+              <th data-sort="reason"><button type="button">Reason</button></th>
+              <th data-sort="reporter"><button type="button">Reported by</button></th>
+              <th data-sort="table"><button type="button">Table</button></th>
+            </tr>
+          </thead>
+          <tbody id="rows"></tbody>
+        </table>
+        <p id="message" class="message" hidden></p>
+      </div>
+
+      <footer class="pager">
+        <button id="previous" type="button" class="quiet" disabled>Previous</button>
+        <span id="page"></span>
+        <button id="next" type="button" class="quiet" disabled>Next</button>
+      </footer>
+    </section>
+  </main>
+  <script src="/assets/admin.js"></script>
+</body>
+</html>
