@@ -274,6 +274,7 @@ Data types (Railway, Cloudflare, LiveKit and PostHog process data on LOOCHKA's b
 | Photos and videos → Videos (live camera) | Yes | No | **Yes** | Optional | App functionality |
 | Audio → Voice or sound recordings (live mic) | Yes | No | **Yes** | Optional | App functionality |
 | App activity → App interactions | Yes | No | No | Required | Analytics |
+| App activity → Other user-generated content (the optional note on a player report) | Yes | No | No | Optional | App functionality, Fraud prevention, security and compliance |
 | App info and performance → Crash logs | Yes | No | No | Required | Analytics |
 | App info and performance → Diagnostics | Yes | No | No | Required | Analytics |
 | Device or other IDs → Device or other IDs (advertising ID) | Yes | **Yes** (Google AdMob) | No | Required | Advertising or marketing, Analytics |

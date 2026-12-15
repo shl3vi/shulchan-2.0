@@ -143,14 +143,21 @@ export async function joinTable(gameId: string, name: string, password: string, 
   return post<{ id: string; secret: string }>(`/api/games/${gameId}/join`, { name, password, adminSecret, personKey, ...(platform ? { platform } : {}) });
 }
 
+export type ReportReason = "name" | "camera" | "microphone";
+
+/** The longest note the server takes (table/src/reportNote.ts). */
+export const MAX_REPORT_NOTE = 300;
+
 export function reportPlayer(
   gameId: string,
   playerId: string,
   secret: string,
   targetId: string,
-  reason: "name" | "camera" | "microphone",
+  reason: ReportReason,
+  note: string,
 ) {
-  return post<{ ok: true }>(`/api/games/${gameId}/report`, { playerId, secret, targetId, reason });
+  const text = note.trim();
+  return post<{ ok: true }>(`/api/games/${gameId}/report`, { playerId, secret, targetId, reason, ...(text ? { note: text } : {}) });
 }
 
 export function blockPlayer(gameId: string, playerId: string, secret: string, targetId: string, blocked: boolean) {

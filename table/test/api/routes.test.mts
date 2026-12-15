@@ -141,6 +141,24 @@ test("report stores the report, and only a seated player can send one", async ()
   assert.deepEqual(rows.rows, [{ reporter_key: admin.personKey, reporter_name: "Admin", reported_key: bob.personKey, reported_name: "Bob", reason: "camera" }]);
 });
 
+test("a report can carry a note, stored as plain text whatever it says", async () => {
+  const { table, admin, others: [bob] } = await tableWith(["Bob"]);
+  const send = (note: unknown) => call(`/api/games/${table.gameId}/report`, {
+    body: { playerId: admin.id, secret: admin.secret, targetId: bob.id, reason: "name", note },
+  });
+  const attack = "x'); DROP TABLE reports; --";
+  for (const note of [attack, "<img src=x onerror=alert(1)>", "הוא קילל\nאותי", "nul \u0000 byte", "   "]) {
+    assert.equal((await send(note)).status, 200, note);
+  }
+  assert.equal((await send("x".repeat(300))).status, 200);
+  for (const bad of ["x".repeat(301), 7, null, ["a"], { toString: "a" }]) assert.equal((await send(bad)).status, 400);
+
+  const rows = await db.query<{ note: string | null }>("SELECT note FROM reports WHERE table_id = $1 ORDER BY created_at", [table.gameId]);
+  assert.deepEqual(rows.rows.map((row) => row.note), [
+    attack, "<img src=x onerror=alert(1)>", "הוא קילל\nאותי", "nul   byte", null, "x".repeat(300),
+  ]);
+});
+
 test("block hides the other player for the blocker only, and unblock undoes it", async () => {
   const { table, admin, others: [bob] } = await tableWith(["Bob"]);
   const body = { playerId: admin.id, secret: admin.secret, targetId: bob.id };

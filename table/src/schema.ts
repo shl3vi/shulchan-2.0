@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { reportNote } from "./reportNote.js";
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
@@ -16,6 +17,8 @@ export const reportBody = z.object({
   secret: z.string().min(1),
   targetId: z.string().min(1),
   reason: z.enum(["name", "camera", "microphone"]),
+  /** What happened, in the player's words. Older apps send none. */
+  note: reportNote.optional(),
 }).strict();
 
 export const blockBody = z.object({

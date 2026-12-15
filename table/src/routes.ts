@@ -220,6 +220,7 @@ router.post("/:id/report", async (req, res) => {
       reportedKey: target.personKey,
       reportedName: target.name,
       reason: body.reason,
+      note: body.note ?? null,
     });
   } catch (error) {
     reportCaught(id, error, "report", kindOf(seated.table));

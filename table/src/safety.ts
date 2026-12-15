@@ -53,10 +53,11 @@ export async function storeReport(input: {
   reportedKey: string;
   reportedName: string;
   reason: "name" | "camera" | "microphone";
+  note: string | null;
 }) {
   await pool.query(
-    `INSERT INTO reports (id, table_id, reporter_key, reporter_name, reported_key, reported_name, reason)
-     VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+    `INSERT INTO reports (id, table_id, reporter_key, reporter_name, reported_key, reported_name, reason, note)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
     [
       crypto.randomUUID(),
       input.tableId,
@@ -65,6 +66,7 @@ export async function storeReport(input: {
       input.reportedKey,
       input.reportedName,
       input.reason,
+      input.note,
     ],
   );
 }

@@ -52,6 +52,8 @@ export async function connectPostgres() {
       created_at timestamptz NOT NULL DEFAULT now()
     )
   `);
+  // What the player wrote, if anything. The length is checked on the way in (reportNote.ts) and held here as well.
+  await pool.query("ALTER TABLE reports ADD COLUMN IF NOT EXISTS note text CHECK (char_length(note) <= 300)");
   // A host's sign-in on one device. Only a hash of the token is kept, so a copy of the database cannot sign anyone in.
   await pool.query(`
     CREATE TABLE IF NOT EXISTS host_sessions (
