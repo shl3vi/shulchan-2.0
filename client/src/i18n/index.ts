@@ -1126,7 +1126,7 @@ const catalogs = {
     backgammonTable: "Стол нардов",
     pokerTable: "Покерный стол",
     rollDice: "Бросок",
-    tapToRoll: "Нажмите, чтобы бросить",
+    tapToRoll: "Бросить",
     doubleCube: "Даве",
     takeDouble: "Принять",
     passDouble: "Пас",

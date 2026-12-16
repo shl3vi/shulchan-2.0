@@ -1,5 +1,6 @@
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "react";
 import { Animated, Easing, Image, Pressable, StyleSheet, Text, View, type LayoutRectangle } from "react-native";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import Svg, { Defs, LinearGradient, Polygon, Stop } from "react-native-svg";
 import { stepDice } from "@/games/backgammon/screens/diceSound";
 import { checkers, seenMove, type Color, type Game, type Move } from "@/games/backgammon/model/board";
@@ -284,7 +285,10 @@ export function DiceCup({
     return () => clearInterval(timer);
   }, [rolling, faces, pop]);
 
-  const shown = (tumbling || rolling ? pose : [
+  // The opening rolls one die each: the first one waits alone in the middle of the cup.
+  const shown = (tumbling || rolling ? pose : faces.length === 1 ? [
+    { x: 0, y: 0, rot: 0, face: faces[0] ?? 1, lift: 0 },
+  ] : [
     { x: -9, y: -2, rot: 0, face: faces[0] ?? 1, lift: 0 },
     { x: 9, y: 6, rot: 0, face: faces[1] ?? 1, lift: 0 },
   ]).slice(0, faces.length);
@@ -298,9 +302,7 @@ export function DiceCup({
     <Pressable style={styles.cupWrap} disabled={!onRoll} onPress={onRoll}>
       <Animated.View style={[styles.cupRim, prompt ? { borderColor: rimColor } : null]}>
         <View style={styles.cupWell}>
-          {prompt && !tumbling ? (
-            <Animated.Text style={[styles.rollPrompt, { opacity: glow }]}>{t("tapToRoll")}</Animated.Text>
-          ) : faces.length === 0 ? null : (
+          {faces.length === 0 ? null : (
             <Animated.View style={[styles.cupDice, { transform: [{ scale: pop.interpolate({ inputRange: [0, 1], outputRange: [1, 1.22] }) }] }]}>
               {shown.map((die, index) => (
                 <View
@@ -326,6 +328,20 @@ export function DiceCup({
           )}
         </View>
       </Animated.View>
+      {prompt && !tumbling ? (
+        // Below the cup, so the dice already in it stay in view: the first player's opening roll, or the last turn's.
+        <View pointerEvents="none" style={styles.rollHint}>
+          <Animated.View
+            style={{
+              opacity: glow.interpolate({ inputRange: [0.25, 1], outputRange: [0.55, 1] }),
+              transform: [{ translateY: glow.interpolate({ inputRange: [0.25, 1], outputRange: [2, -2] }) }],
+            }}
+          >
+            <Ionicons name="chevron-up" size={16} color="#f6d36b" style={styles.rollArrow} />
+          </Animated.View>
+          <Text style={styles.rollPrompt} numberOfLines={1}>{t("tapToRoll")}</Text>
+        </View>
+      ) : null}
     </Pressable>
   );
 }
@@ -848,7 +864,10 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     boxShadow: "0 2px 3px rgba(0,0,0,0.55), 0 10px 18px rgba(0,0,0,0.55), inset 0 1px 1px rgba(255,230,190,0.3)",
   },
-  rollPrompt: { color: "#f6d36b", fontSize: 11, fontWeight: "900", textAlign: "center", lineHeight: 13 },
+  // Between the cup and the camera and mic buttons. The sides reach the screen's edge and no further.
+  rollHint: { position: "absolute", top: 77, left: -10, right: -10, alignItems: "center" },
+  rollArrow: { height: 10, lineHeight: 10 },
+  rollPrompt: { color: "#f6d36b", fontSize: 13, fontWeight: "800", textAlign: "center", lineHeight: 16 },
   barStack: { alignItems: "center" },
   cupWell: {
     width: 52,

@@ -48,13 +48,14 @@ function MediaButton({
   );
 }
 
-export function CameraButton({ on, held, onToggle }: { on: boolean; held?: boolean; onToggle: (on: boolean) => void }) {
+/** `left` puts the camera and mic buttons at the bottom left, for a table that needs the right side. */
+export function CameraButton({ on, held, left, onToggle }: { on: boolean; held?: boolean; left?: boolean; onToggle: (on: boolean) => void }) {
   return (
     <MediaButton
       icon="videocam"
       on={on}
       held={held}
-      style={styles.cameraSpot}
+      style={left ? styles.cameraSpotLeft : styles.cameraSpot}
       onPress={() => {
         if (!held) onToggle(!on);
       }}
@@ -62,13 +63,13 @@ export function CameraButton({ on, held, onToggle }: { on: boolean; held?: boole
   );
 }
 
-export function TalkButton({ on, onTalk }: { on: boolean; onTalk: (on: boolean) => void }) {
+export function TalkButton({ on, left, onTalk }: { on: boolean; left?: boolean; onTalk: (on: boolean) => void }) {
   const held = useRef(false);
   return (
     <MediaButton
       icon="mic"
       on={on}
-      style={styles.talkSpot}
+      style={left ? styles.talkSpotLeft : styles.talkSpot}
       delayLongPress={280}
       onPress={() => {
         if (held.current) return;
@@ -182,6 +183,8 @@ const styles = StyleSheet.create({
   mediaHeld: { opacity: 0.35 },
   cameraSpot: { right: 76 },
   talkSpot: { right: 16 },
+  cameraSpotLeft: { left: 16 },
+  talkSpotLeft: { left: 76 },
   mediaIcon: { width: 30, height: 30, alignItems: "center", justifyContent: "center" },
   /** The same "off" slash on both buttons: a soft red line, edged in the button's face so it cuts the icon. */
   mediaSlash: {

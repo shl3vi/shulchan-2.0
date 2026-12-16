@@ -23,6 +23,15 @@ import { useBlockedVideo } from "@/table/useBlockedVideo";
 import { ConfirmDialog } from "@/ui/ConfirmDialog";
 
 /**
+ * True when the stage is too short for the dice cup, its "Tap to roll" line and the camera and mic buttons to
+ * stand one above the other: a phone browser with the "Get the app" bar open. The seats, the board at 360 wide and
+ * the gaps take 617; a wider stage has a taller board.
+ */
+function cupNeedsRoom(width: number, height: number) {
+  return height < 617 + (Math.min(width, 520) - 360) * 0.64;
+}
+
+/**
  * The flat (2D) backgammon table. It draws what `useBackgammon` holds and sends intents back
  * through `dispatch`. Game logic lives in the model, never here: a 3D table would replace this
  * file and keep the model as it is.
@@ -35,6 +44,7 @@ export function BackgammonScreen({ credentials }: { credentials: Credentials }) 
   const [logOpen, setLogOpen] = useState(false);
   const [confirmRestart, setConfirmRestart] = useState(false);
   const [seat, setSeat] = useState(false);
+  const [short, setShort] = useState(false);
   const [rolling, setRolling] = useState(false);
   const [cupFaces, setCupFaces] = useState<number[]>([]);
   const showAd = useTableAdAllowed(null);
@@ -117,7 +127,13 @@ export function BackgammonScreen({ credentials }: { credentials: Credentials }) 
   return (
     <View style={styles.screen}>
       <StatusBar style="light" />
-      <View style={styles.stage}>
+      <View
+        style={styles.stage}
+        onLayout={(event) => {
+          const { width, height } = event.nativeEvent.layout;
+          setShort(cupNeedsRoom(width, height));
+        }}
+      >
         <RoomLight />
         <View style={[styles.bgColumn, { paddingTop: insets.top + 52 }]}>
           <View style={[styles.seatRow, ((actor != null && actor !== myColor) || (won && game.winner !== myColor)) && styles.seatOn]}>
@@ -285,8 +301,8 @@ export function BackgammonScreen({ credentials }: { credentials: Credentials }) 
         <TableHold top={insets.top + 56} paused={paused} idleCloseAt={idleCloseAt} serverNow={serverNow} isAdmin={isAdmin} onPause={onPause} />
         {error ? <ErrorBanner message={tableError(error, errorCode, BACKGAMMON_ERRORS)} onClose={onDismissError} /> : null}
         {videoNotice ? <VideoNotice message={videoNotice} onClose={onDismissVideo} /> : null}
-        <CameraButton on={cameraOn} held={paused} onToggle={setCamera} />
-        <TalkButton on={micOn} onTalk={setMic} />
+        <CameraButton on={cameraOn} held={paused} left={short} onToggle={setCamera} />
+        <TalkButton on={micOn} left={short} onTalk={setMic} />
       </View>
       <TableFooter showAd={showAd} />
     </View>
