@@ -155,7 +155,9 @@ export function BackgammonScreen({ credentials }: { credentials: Credentials }) 
               </Pressable>
             </View>}
           </View>
-          <View style={[styles.seatRow, ((actor != null && actor === myColor) || (won && game.winner === myColor)) && styles.seatOn]}>
+          {/* On a short screen (a phone browser) this row slides over the dice cup and the double buttons. Nothing in it
+              is tapped, so taps go through to them. */}
+          <View pointerEvents="none" style={[styles.seatRow, ((actor != null && actor === myColor) || (won && game.winner === myColor)) && styles.seatOn]}>
             <PlayerCircle
               name={youName}
               video={bottomVideo}
