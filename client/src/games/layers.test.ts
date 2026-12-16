@@ -16,10 +16,12 @@ import { fileURLToPath } from "node:url";
  */
 
 /**
- * Games from before this split. The list can only shrink: the test fails when a game here already
- * has the new layout. Never add a game to it. A new game starts with model/ and screens/.
+ * Games whose app side needs no rules at all, and why. Their engine sends everything a screen
+ * shows, so there is nothing to share. A game here must not import any rules either.
  */
-const NOT_YET_SPLIT = new Set(["poker", "dice", "tiles"]);
+const NO_SHARED_RULES: Record<string, string> = {
+  poker: "The engine runs a poker library and sends each player's legal actions and bet range.",
+};
 
 /** Folders under games/ that are not games. */
 const NOT_GAMES = new Set(["docs"]);
@@ -55,9 +57,6 @@ function games() {
   return readdirSync(here).filter((name) => statSync(join(here, name)).isDirectory() && !NOT_GAMES.has(name));
 }
 
-function splitGames() {
-  return games().filter((game) => !NOT_YET_SPLIT.has(game));
-}
 
 /** The "@rules/<game>" paths in tsconfig.json, as game -> rules file. */
 function rulesPaths() {
@@ -97,11 +96,6 @@ test("every game has the same layout: index.ts, model/ and screens/", () => {
   const broken: string[] = [];
   for (const game of games()) {
     const folder = join(here, game);
-    const split = existsSync(join(folder, "model")) && existsSync(join(folder, "screens"));
-    if (NOT_YET_SPLIT.has(game)) {
-      if (split) broken.push(`${game} is split now. Remove it from NOT_YET_SPLIT`);
-      continue;
-    }
     for (const part of ["index.ts", "model", "screens"]) {
       if (!existsSync(join(folder, part))) broken.push(`games/${game}/${part} is missing`);
     }
@@ -116,7 +110,7 @@ test("every game has the same layout: index.ts, model/ and screens/", () => {
 
 test("screens only draw, and the model never draws", () => {
   const broken: string[] = [];
-  for (const game of splitGames()) {
+  for (const game of games()) {
     for (const file of sourceFiles(join(here, game, "screens"))) {
       for (const spec of importsOf(file)) {
         const reason = screenProblem(spec);
@@ -147,11 +141,15 @@ test("only a game's model imports its rules", () => {
   assert.deepEqual(broken, [], "Only games/<game>/model/ may import @rules/<game>");
 });
 
-test("every split game shares one rules file with its engine", () => {
+test("every game shares one rules file with its engine, or needs none", () => {
   const rules = rulesPaths();
   const broken: string[] = [];
-  for (const game of splitGames()) {
-    if (!rules.has(game)) broken.push(`tsconfig.json has no "@rules/${game}" path to the engine's rules`);
+  for (const game of games()) {
+    if (game in NO_SHARED_RULES) {
+      if (rules.has(game)) broken.push(`${game} shares rules now. Remove it from NO_SHARED_RULES`);
+    } else if (!rules.has(game)) {
+      broken.push(`tsconfig.json has no "@rules/${game}" path to the engine's rules`);
+    }
   }
   for (const [game, file] of rules) {
     if (!games().includes(game)) broken.push(`"@rules/${game}" names no game folder`);

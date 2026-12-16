@@ -1,6 +1,6 @@
 import type { GameEntry } from "@/games/types";
-import { DiceScreen } from "./DiceScreen";
-import { OpenDiceTable } from "./OpenDiceTable";
+import { DiceScreen } from "./screens/DiceScreen";
+import { OpenDiceTable } from "./screens/OpenDiceTable";
 
 export const dice: GameEntry = {
   Screen: DiceScreen,

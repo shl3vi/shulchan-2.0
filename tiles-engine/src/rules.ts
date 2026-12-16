@@ -1,6 +1,9 @@
-import { randomInt } from "node:crypto";
-
 /**
+ * Tile rummy's rules: the one copy. The engine service runs them to decide every action, and the
+ * app imports this same file (as `@rules/tiles`) to show which sets are good while a player
+ * arranges them. So this file imports nothing: no Node, no React, no randomness of its own. The
+ * engine hands `newGame` its random numbers.
+ *
  * Tile rummy. 106 tiles: numbers 1 to 13 in four colours, twice each, and two jokers.
  * A tile id is its colour letter, number and copy, e.g. "r7a", or "j1" and "j2" for the jokers.
  */
@@ -44,6 +47,9 @@ export type Action = { type: "play"; table: string[][] } | { type: "draw" };
 
 export class IllegalAction extends Error {}
 
+/** A whole number from 0 up to, not including, `below`. Only the engine draws them for real. */
+export type Random = (below: number) => number;
+
 export function isJoker(tile: string) {
   return tile.startsWith("j");
 }
@@ -69,10 +75,10 @@ function allTiles() {
 
 const KNOWN = new Set(allTiles());
 
-function shuffled<T>(items: T[]) {
+function shuffled<T>(items: T[], random: Random) {
   const out = items.slice();
   for (let index = out.length - 1; index > 0; index -= 1) {
-    const other = randomInt(0, index + 1);
+    const other = random(index + 1);
     [out[index], out[other]] = [out[other], out[index]];
   }
   return out;
@@ -134,9 +140,9 @@ export function arrange(tiles: string[]): string[] {
   return [...plain.sort((a, b) => COLORS.indexOf(colorOf(a)) - COLORS.indexOf(colorOf(b)) || numberOf(a) - numberOf(b)), ...jokers];
 }
 
-export function newGame(players: { id: string; name: string }[]): Game {
+export function newGame(players: { id: string; name: string }[], random: Random): Game {
   if (players.length < MIN_PLAYERS) throw new IllegalAction("Tiles needs two players");
-  const pool = shuffled(allTiles());
+  const pool = shuffled(allTiles(), random);
   const seated = players.slice(0, MAX_PLAYERS).map((player) => ({
     id: player.id,
     name: player.name,
@@ -145,7 +151,7 @@ export function newGame(players: { id: string; name: string }[]): Game {
   }));
   return {
     players: seated,
-    turn: randomInt(0, seated.length),
+    turn: random(seated.length),
     pool,
     table: [],
     phase: "playing",
@@ -198,6 +204,29 @@ function key(set: string[]) {
   return set.slice().sort().join(",");
 }
 
+/**
+ * Where a draft of the table stands: whether every set is good, how many points the sets made only
+ * from the player's own rack are worth, and whether it leaves the table's earlier sets alone. A
+ * first play must leave them alone and be worth FIRST_MELD. The engine checks a play with this,
+ * and the app shows it while the player arranges the tiles.
+ */
+export function checkDraft(base: string[][], sets: string[][], melded: boolean) {
+  const before = new Set(base.flat());
+  const allValid = sets.every((set) => readSet(set) != null);
+  const remaining = sets.map(key);
+  let untouched = true;
+  for (const old of base) {
+    const at = remaining.indexOf(key(old));
+    if (at < 0) untouched = false;
+    else remaining.splice(at, 1);
+  }
+  const own = sets.filter((set) => set.every((tile) => !before.has(tile)));
+  const meldPoints = own.reduce((total, set) => total + setValue(set), 0);
+  const placed = sets.flat().filter((tile) => !before.has(tile)).length;
+  const ok = placed > 0 && allValid && (melded || (untouched && meldPoints >= FIRST_MELD));
+  return { allValid, untouched, meldPoints, placed, ok };
+}
+
 function play(game: Game, index: number, next: string[][]): Game {
   const player = game.players[index];
   if (!Array.isArray(next) || !next.every((set) => Array.isArray(set) && set.every((tile) => typeof tile === "string"))) {
@@ -218,15 +247,9 @@ function play(game: Game, index: number, next: string[][]): Game {
   if (sets.some((set) => !readSet(set))) throw new IllegalAction("Every set needs 3 or more tiles in a group or a run");
 
   if (!player.melded) {
-    const remaining = sets.map(key);
-    for (const old of game.table) {
-      const at = remaining.indexOf(key(old));
-      if (at < 0) throw new IllegalAction(`Lay down ${FIRST_MELD} points from your own rack before changing the table`);
-      remaining.splice(at, 1);
-    }
-    const ownSets = sets.filter((set) => set.every((tile) => !before.has(tile)));
-    const value = ownSets.reduce((total, set) => total + setValue(set), 0);
-    if (value < FIRST_MELD) throw new IllegalAction(`Your first play needs ${FIRST_MELD} points. This is ${value}.`);
+    const draft = checkDraft(game.table, sets, false);
+    if (!draft.untouched) throw new IllegalAction(`Lay down ${FIRST_MELD} points from your own rack before changing the table`);
+    if (draft.meldPoints < FIRST_MELD) throw new IllegalAction(`Your first play needs ${FIRST_MELD} points. This is ${draft.meldPoints}.`);
   }
 
   const left = player.rack.filter((tile) => !fromRack.includes(tile));

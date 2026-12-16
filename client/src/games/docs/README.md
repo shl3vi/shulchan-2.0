@@ -6,7 +6,6 @@ only advice: `src/games/layers.test.ts` checks them in CI and fails the build, a
 same imports in the editor.
 
 - [Adding a game](./adding-a-game.md)
-- [Splitting an older game](./splitting-a-game.md)
 - [Adding a renderer (3D)](./adding-a-renderer.md)
 
 ## The layers
@@ -66,6 +65,18 @@ type BackgammonIntent =
   | { type: "restart" };
 ```
 
+## Every game
+
+| Game | Shared rules | Model hook | What the model gives a screen |
+|---|---|---|---|
+| Backgammon | `backgammon-engine/src/rules.ts` | `useBackgammon` | Board, legal moves, selection, an instant preview of a move |
+| Dice | `dice-engine/src/rules.ts` | `useDice` | Game, kept dice, the picked box and its points, the ranking. `model/card.ts` reads a scorecard: box scores, totals, the best open box |
+| Tiles | `tiles-engine/src/rules.ts` | `useTiles` | Sets and rack as arranged, whether the arrangement is a legal play (`checkDraft`, the engine's own check), the picked-up tiles. `model/rack.ts` sorts the rack and orders a set |
+| Poker | none (`NO_SHARED_RULES`) | `usePoker` | The hand, whose turn and the time left, legal actions and bet range (from the engine), winners, rebuy and admin settings |
+
+Each hook calls back with what changed (a roll, a score, a hand won) so the screen can play sounds
+and animations. The model plays nothing.
+
 ## Why the rules live in the engine folder
 
 Railway builds each engine from its own folder, so an engine cannot read a package beside it. The
@@ -81,14 +92,12 @@ repository, so cloud builds see the engine folder too.
 2. Screens do not import the rules or the server connection. The model does not import drawing,
    UI, media, sound or screens, and has no `.tsx` files.
 3. Only `games/<game>/model/` imports `@rules/<game>`.
-4. Every split game has a `@rules/<game>` path in `tsconfig.json`, and that file's engine imports
-   `./rules.js`, so both run the same file.
+4. Every game has a `@rules/<game>` path in `tsconfig.json`, and that file's engine imports
+   `./rules.js`, so both run the same file. The one exception is a game listed in
+   `NO_SHARED_RULES` with its reason: poker, whose engine sends the legal actions and bet range.
 5. A rules file imports nothing and uses no `Math.random`, clock or `process`.
 6. No file in a game defines a function with the same name as one the rules export, which is how a
    copied rule would look.
-
-`NOT_YET_SPLIT` in that test lists the games from before this split (poker, dice, tiles). It can
-only shrink: the test fails once a listed game has `model/` and `screens/`. Never add to it.
 
 `eslint.config.js` has the same import rules as `no-restricted-imports`, so they show in the editor
 while you type.

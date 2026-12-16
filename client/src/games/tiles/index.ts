@@ -1,6 +1,6 @@
 import type { GameEntry } from "@/games/types";
-import { OpenTilesTable } from "./OpenTilesTable";
-import { TilesScreen } from "./TilesScreen";
+import { OpenTilesTable } from "./screens/OpenTilesTable";
+import { TilesScreen } from "./screens/TilesScreen";
 
 export const tiles: GameEntry = {
   Screen: TilesScreen,

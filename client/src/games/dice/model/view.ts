@@ -1,5 +1,5 @@
 import type { TableSnapshot } from "@/game/types";
-import type { DiceGame } from "@/games/dice/scoring";
+import type { Game as DiceGame } from "@rules/dice";
 
 /** The dice game's part of the snapshot, at `state.game`. */
 export type DiceView = {

@@ -1,18 +1,18 @@
-import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Modal, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { StatusBar } from "expo-status-bar";
 import { useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTableAdAllowed } from "@/ads/placement";
-import { useGameSession } from "@/game/GameSession";
 import { SeatSafety } from "@/game/SeatSafety";
 import { TableHold } from "@/game/TableHold";
 import { playSfx } from "@/game/sfx";
 import type { Credentials, PublicPlayer } from "@/game/types";
-import { Tile } from "@/games/tiles/Tile";
-import { arrange, checkDraft, FIRST_MELD, readSet, sortRack } from "@/games/tiles/rules";
-import { tilesView, type TilesPlayView, type TilesView } from "@/games/tiles/view";
+import { TILES_ERRORS } from "@/games/tiles/model/errors";
+import { FIRST_MELD, readSet, sortRack } from "@/games/tiles/model/rack";
+import { useTiles, type TilesChange } from "@/games/tiles/model/useTiles";
+import { Tile } from "@/games/tiles/screens/Tile";
 import { t } from "@/i18n";
 import { SeatVideo } from "@/media/SeatVideo";
 import { useTableVideo } from "@/media/useTableVideo";
@@ -22,7 +22,6 @@ import { SeatStrip, stripSize, type StripSeat } from "@/table/SeatStrip";
 import { tableStyles } from "@/table/tableStyles";
 import { useBlockedVideo } from "@/table/useBlockedVideo";
 import { ConfirmDialog } from "@/ui/ConfirmDialog";
-import { TILES_ERRORS } from "./errors";
 
 type VideoTrackLike = Parameters<typeof SeatVideo>[0]["track"];
 
@@ -71,55 +70,23 @@ function tilesSeats({
   });
 }
 
-type Draft = { sets: string[][]; rack: string[] };
-
-function TilesTable({
-  credentials,
-  state,
-  view,
-  emit,
-  error,
-  errorCode,
-  onDismissError,
-  onPause,
-  onLeave,
-}: {
-  credentials: Credentials;
-  state: NonNullable<ReturnType<typeof useGameSession>["state"]>;
-  view: TilesView;
-  emit: (event: string, body?: unknown) => void;
-  error: string | null;
-  errorCode: string | null;
-  onDismissError: () => void;
-  onPause: (paused: boolean) => void;
-  onLeave: () => void;
-}) {
+/**
+ * The flat (2D) tiles table. It draws what `useTiles` holds and sends intents back through
+ * `dispatch`. Game logic lives in the model, never here: a 3D table would replace this file and
+ * keep the model as it is.
+ */
+export function TilesScreen({ credentials }: { credentials: Credentials }) {
+  const router = useRouter();
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
-  const showAd = useTableAdAllowed(null);
-  const paused = state.paused === true;
-  const isAdmin = state.you?.isAdmin === true;
-  const youId = state.you?.id;
-  const video = useTableVideo(credentials, paused, "tiles");
-  useBlockedVideo(video.holdOff, state.players);
-
-  const play = view.play;
-  const me = play?.players.find((player) => player.id === youId);
-  const current = play && play.phase === "playing" ? play.players[play.turn] : undefined;
-  const myTurn = !paused && current != null && current.id === youId;
-  const over = play?.phase === "over";
-
-  const [draft, setDraft] = useState<Draft | null>(null);
+  const showAd = useTableAdAllowed(false);
   const [columnHeight, setColumnHeight] = useState<number | null>(null);
-  const [selected, setSelected] = useState<string[]>([]);
   const [sortMode, setSortMode] = useState<"runs" | "groups">("runs");
-  const [sent, setSent] = useState(false);
   const [fresh, setFresh] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const [menuSheet, setMenuSheet] = useState<"info" | "rules" | "log" | null>(null);
   const [seatSheet, setSeatSheet] = useState<PublicPlayer | null>(null);
   const [confirmRestart, setConfirmRestart] = useState(false);
-  const seen = useRef<{ turns: number; rack: string[]; phase: string } | null>(null);
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   function say(text: string) {
@@ -128,54 +95,38 @@ function TilesTable({
     toastTimer.current = setTimeout(() => setToast(null), 2400);
   }
 
-  // A new table from the server ends any arrangement in progress and calls out what happened.
-  const adopt = useEffectEvent((next: TilesPlayView | null) => {
-    setSent(false);
-    if (!next) {
-      seen.current = null;
-      setDraft(null);
-      setSelected([]);
-      return;
-    }
-    const mine = next.players.find((player) => player.id === youId);
-    const previous = seen.current;
-    seen.current = { turns: next.turns, rack: mine?.rack ?? [], phase: next.phase };
-    if (!previous || previous.turns !== next.turns || previous.phase !== next.phase) {
-      setDraft(null);
-      setSelected([]);
-    }
-    if (!previous) return;
-    if (previous.phase === "playing" && next.phase === "over") playSfx("applause");
-    if (previous.turns === next.turns || !next.last) return;
-    const who = next.players.find((player) => player.id === next.last!.playerId);
-    const name = who?.id === youId ? t("tlYou") : who?.name ?? "";
-    if (next.last.kind === "play") {
+  // Sounds and call-outs follow what the model reports. The model plays nothing itself.
+  function onChange(change: TilesChange) {
+    if (change.ended) playSfx("applause");
+    const last = change.last;
+    if (!last) return;
+    const name = last.mine ? t("tlYou") : last.name;
+    if (last.kind === "play") {
       playSfx("chipsPush", 0.7);
-      say(t("tlPlayed", { name, n: next.last.tiles }));
-    } else if (next.last.kind === "draw") {
+      say(t("tlPlayed", { name, n: last.tiles }));
+    } else if (last.kind === "draw") {
       playSfx("cardDeal");
-      if (who?.id === youId) {
-        const added = (mine?.rack ?? []).find((tile) => !previous.rack.includes(tile));
-        if (added) setFresh(added);
+      if (last.mine) {
+        if (change.drew) setFresh(change.drew);
       } else say(t("tlDrew", { name }));
     } else say(t("tlPassed", { name }));
-  });
-  useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    adopt(play);
-  }, [play]);
+  }
+
+  const m = useTiles(onChange);
+  const { play, youId, me, current, myTurn, over, sets, onTableBefore, check, changed, selected, selecting, sent, seated, lineup, ranking } = m;
+  const { paused, isAdmin, error, errorCode } = m.table;
+  const onPause = m.table.setPaused;
+  const onDismissError = m.table.dismissError;
+  const video = useTableVideo(credentials, paused, "tiles");
+  useBlockedVideo(video.holdOff, m.table.players);
+
   useEffect(() => () => {
     if (toastTimer.current) clearTimeout(toastTimer.current);
   }, []);
 
-  const baseTable = play?.table ?? [];
-  const baseRack = me?.rack ?? [];
-  const sets = draft?.sets ?? baseTable;
-  const rack = sortRack(draft?.rack ?? baseRack, sortMode);
-  const onTableBefore = new Set(baseTable.flat());
-  const check = checkDraft(baseTable, sets, me?.melded === true);
-  const changed = draft != null && check.placed > 0;
-  const selecting = selected.length > 0;
+  if (!m.ready) return <View style={styles.screen} />;
+
+  const rack = sortRack(m.rack, sortMode);
 
   // The rack's inner width: the column less its padding and the rack's own.
   // Column padding 24, rack padding 20, its border 2, and a little slack for rounding.
@@ -188,85 +139,44 @@ function TilesTable({
   const rackHeight = rackRows * Math.round(tileWidth * 1.36) + (rackRows - 1) * 4 + 24;
   const stripWidth = Math.min(width, 560) - 24;
 
-  function send(type: string, body: object = {}) {
-    if (paused) return;
-    emit("move", { type, ...body });
+  function onLeave() {
+    void m.table.leave().then(() => router.dismissTo("/"));
   }
 
   function toggle(tile: string) {
-    if (!myTurn || sent) return;
-    playSfx("cardFlip", 0.35);
-    setSelected((value) => (value.includes(tile) ? value.filter((entry) => entry !== tile) : [...value, tile]));
-  }
-
-  /** Lifts the selected tiles out of wherever they are and hands back the rest. */
-  function lift(current: Draft) {
-    return {
-      sets: current.sets.map((set) => set.filter((tile) => !selected.includes(tile))),
-      rack: current.rack.filter((tile) => !selected.includes(tile)),
-    };
+    if (m.dispatch({ type: "select", tile }).done) playSfx("cardFlip", 0.35);
   }
 
   function into(index: number | "new") {
-    if (!myTurn || !selecting) return;
-    const base: Draft = draft ?? { sets: baseTable, rack: baseRack };
-    const lifted = lift(base);
-    const target = index === "new" ? selected.slice() : [...lifted.sets[index], ...selected];
-    const nextSets = index === "new" ? [...lifted.sets, arrange(target)] : lifted.sets.map((set, at) => (at === index ? arrange(target) : set));
-    setDraft({ sets: nextSets.filter((set) => set.length > 0), rack: lifted.rack });
-    setSelected([]);
-    playSfx("checkerPlace", 0.6);
+    if (m.dispatch({ type: "place", into: index }).done) playSfx("checkerPlace", 0.6);
   }
 
   function back() {
-    if (!myTurn || !selecting) return;
-    const stuck = selected.filter((tile) => onTableBefore.has(tile));
-    const mine = selected.filter((tile) => !onTableBefore.has(tile));
-    const base: Draft = draft ?? { sets: baseTable, rack: baseRack };
-    if (mine.length > 0) {
-      setDraft({
-        sets: base.sets.map((set) => set.filter((tile) => !mine.includes(tile))).filter((set) => set.length > 0),
-        rack: [...base.rack.filter((tile) => !mine.includes(tile)), ...mine.filter((tile) => !base.rack.includes(tile))],
-      });
-    }
-    if (stuck.length > 0) say(t("tlTableStays"));
-    setSelected(stuck);
+    if (m.dispatch({ type: "return" }).tableStays) say(t("tlTableStays"));
   }
 
   function undo() {
-    setDraft(null);
-    setSelected([]);
+    m.dispatch({ type: "undo" });
   }
 
   function done() {
-    if (!changed || !check.ok) return;
-    setSent(true);
-    setSelected([]);
-    send("play", { table: sets });
+    m.dispatch({ type: "play" });
   }
 
   function drawTile() {
-    if (!myTurn || sent) return;
-    setSent(true);
-    undo();
-    send("draw");
+    m.dispatch({ type: "draw" });
   }
 
   function share() {
-    shareTable(credentials.gameId, state.password);
+    shareTable(credentials.gameId, m.table.password);
   }
 
-  const lineup = play
-    ? play.players
-    : [...state.players].sort((a, b) => a.seat - b.seat).slice(0, 4).map((player) => ({ id: player.id, name: player.name, melded: false, left: false, count: 0 }));
   const strip = stripSize(lineup.length, stripWidth, STRIP_MAX);
   // The felt takes what the column has left. Measured, because a share of the column's height
   // went wrong on Android: the felt kept its own height and pushed the rack under the dock.
   const rackShown = me != null && play != null && !over;
   const below = rackShown ? TOOLS_HEIGHT + 6 + rackHeight + COLUMN_GAP : 0;
   const feltHeight = columnHeight == null || !play ? null : Math.max(120, columnHeight - insets.top - 54 - strip.height - COLUMN_GAP - below - 2);
-  const seated = state.players.some((player) => player.id === youId);
-  const ranking = over && play ? [...play.players].sort((a, b) => (play.points[b.id] ?? 0) - (play.points[a.id] ?? 0)) : [];
 
   let status = "";
   if (play && !over) {
@@ -276,12 +186,12 @@ function TilesTable({
 
   let action: ReactNode = null;
   if (!play || over) {
-    const enough = state.players.length >= 2;
+    const enough = m.table.players.length >= 2;
     action = seated ? (
       <Pressable
         style={({ pressed }) => [styles.primary, !enough || paused ? styles.primaryOff : null, pressed && enough ? styles.pressed : null]}
         disabled={!enough || paused}
-        onPress={() => send("start")}
+        onPress={() => m.dispatch({ type: "start" })}
       >
         <Ionicons name={over ? "refresh" : "play"} size={20} color={enough ? "#1c1917" : "#8b8da3"} />
         <Text style={[styles.primaryText, !enough ? styles.primaryTextOff : null]} numberOfLines={1}>
@@ -321,7 +231,7 @@ function TilesTable({
               maxHeight={STRIP_MAX}
               seats={tilesSeats({
                 lineup,
-                seated: state.players,
+                seated: m.table.players,
                 youId,
                 tracks: video.tracks,
                 closing: video.closing,
@@ -376,7 +286,7 @@ function TilesTable({
                             tile={tile}
                             width={tileWidth}
                             lifted={selected.includes(tile)}
-                            fresh={draft != null && !onTableBefore.has(tile)}
+                            fresh={m.drafting && !onTableBefore.has(tile)}
                             onPress={myTurn ? () => (selecting && !selected.includes(tile) && !selected.some((entry) => set.includes(entry)) ? into(index) : toggle(tile)) : undefined}
                             disabled={!myTurn}
                           />
@@ -413,7 +323,7 @@ function TilesTable({
                   </View>
                 ))}
               </View>
-              {state.players.length < 2 ? (
+              {m.table.players.length < 2 ? (
                 <Pressable style={styles.invite} onPress={share}>
                   <Ionicons name="person-add" size={18} color="#c8ceff" />
                   <Text style={styles.inviteText}>{t("inviteFriend")}</Text>
@@ -429,13 +339,13 @@ function TilesTable({
                   <Ionicons name="swap-vertical" size={15} color="#c8ceff" />
                   <Text style={styles.toolText}>{sortMode === "runs" ? t("tlSortRuns") : t("tlSortGroups")}</Text>
                 </Pressable>
-                {myTurn && draft ? (
+                {myTurn && m.drafting ? (
                   <Pressable style={styles.toolRound} onPress={undo} accessibilityLabel={t("tlUndo")} hitSlop={4}>
                     <Ionicons name="arrow-undo" size={15} color="#c8ceff" />
                   </Pressable>
                 ) : null}
                 {myTurn && selecting ? (
-                  <Pressable style={styles.toolRound} onPress={() => setSelected([])} accessibilityLabel={t("tlClear")} hitSlop={4}>
+                  <Pressable style={styles.toolRound} onPress={() => m.dispatch({ type: "clear" })} accessibilityLabel={t("tlClear")} hitSlop={4}>
                     <Ionicons name="close" size={16} color="#c8ceff" />
                   </Pressable>
                 ) : null}
@@ -509,7 +419,7 @@ function TilesTable({
               ...(isAdmin
                 ? [
                     { label: paused ? t("resumeTable") : t("pauseTable"), icon: "pause" as const, onPress: () => onPause(!paused) },
-                    ...(play ? [{ label: t("restartGame"), icon: "restart" as const, onPress: () => (over ? send("start") : setConfirmRestart(true)) }] : []),
+                    ...(play ? [{ label: t("restartGame"), icon: "restart" as const, onPress: () => (over ? m.dispatch({ type: "start" }) : setConfirmRestart(true)) }] : []),
                   ]
                 : []),
               { label: t("leaveGame"), icon: "leave", danger: true, onPress: onLeave },
@@ -524,7 +434,7 @@ function TilesTable({
                 <>
                   <Text style={styles.sheetTitle}>{t("tableInfo")}</Text>
                   <CopyField label={t("tableId")} value={credentials.gameId} />
-                  {state.password ? <CopyField label={t("password")} value={state.password} /> : null}
+                  {m.table.password ? <CopyField label={t("password")} value={m.table.password} /> : null}
                   <Pressable style={styles.cancel} onPress={share}>
                     <Text style={styles.cancelText}>{t("inviteFriend")}</Text>
                   </Pressable>
@@ -540,7 +450,7 @@ function TilesTable({
               ) : (
                 <>
                   <Text style={styles.sheetTitle}>{t("winLog")}</Text>
-                  {view.log.length === 0 ? <Text style={styles.statsLine}>{t("winLogEmpty")}</Text> : [...view.log].reverse().slice(0, 12).map((entry, index) => (
+                  {m.log.length === 0 ? <Text style={styles.statsLine}>{t("winLogEmpty")}</Text> : [...m.log].reverse().slice(0, 12).map((entry, index) => (
                     <Text key={index} style={styles.statsLine}>
                       {entry.scores.map((line) => `${line.name} ${line.points > 0 ? "+" : ""}${line.points}`).join(" · ")}
                     </Text>
@@ -593,10 +503,10 @@ function TilesTable({
           confirmTone="danger"
           onConfirm={() => {
             setConfirmRestart(false);
-            send("start");
+            m.dispatch({ type: "start" });
           }}
         />
-        <TableHold top={insets.top + 56} paused={paused} idleCloseAt={state.idleCloseAt} serverNow={state.serverNow} isAdmin={isAdmin} onPause={onPause} />
+        <TableHold top={insets.top + 56} paused={paused} idleCloseAt={m.table.idleCloseAt} serverNow={m.table.serverNow} isAdmin={isAdmin} onPause={onPause} />
         {error ? <ErrorBanner message={tableError(error, errorCode, TILES_ERRORS)} onClose={onDismissError} /> : null}
         {video.videoNotice ? <VideoNotice message={video.videoNotice} onClose={video.dismissVideoNotice} /> : null}
         <CameraButton on={video.cameraOn} held={paused} onToggle={video.setCamera} />
@@ -604,28 +514,6 @@ function TilesTable({
       </View>
       <TableFooter showAd={showAd} />
     </View>
-  );
-}
-
-export function TilesScreen({ credentials }: { credentials: Credentials }) {
-  const router = useRouter();
-  const { state, error, errorCode, dismissError, setPaused, leave, emit } = useGameSession();
-  const view = tilesView(state);
-  if (!state || !view) return <View style={styles.screen} />;
-  return (
-    <TilesTable
-      credentials={credentials}
-      state={state}
-      view={view}
-      emit={emit}
-      error={error}
-      errorCode={errorCode}
-      onDismissError={dismissError}
-      onPause={setPaused}
-      onLeave={() => {
-        void leave().then(() => router.dismissTo("/"));
-      }}
-    />
   );
 }
 

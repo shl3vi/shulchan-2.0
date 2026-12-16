@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import test from "node:test";
 
@@ -17,10 +17,7 @@ const shared = mapOf(read(join(src, "game/errors.ts")));
 const games = readdirSync(join(src, "games"), { withFileTypes: true })
   .filter((entry) => entry.isDirectory() && entry.name !== "docs")
   .map((entry) => entry.name);
-/** A game's error words: in model/ once the game is split into model/ and screens/, else at its top. */
-const errorsFile = (kind: string) =>
-  [join(src, "games", kind, "model/errors.ts"), join(src, "games", kind, "errors.ts")].find((path) => existsSync(path))!;
-const gameMaps = new Map(games.map((kind) => [kind, mapOf(read(errorsFile(kind)))]));
+const gameMaps = new Map(games.map((kind) => [kind, mapOf(read(join(src, "games", kind, "model/errors.ts")))]));
 const catalog = read(join(src, "i18n/index.ts"));
 
 test("every code the server sends has words in the app", () => {

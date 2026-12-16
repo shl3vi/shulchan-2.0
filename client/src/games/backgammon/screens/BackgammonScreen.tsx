@@ -47,7 +47,7 @@ export function BackgammonScreen({ credentials }: { credentials: Credentials }) 
   const [short, setShort] = useState(false);
   const [rolling, setRolling] = useState(false);
   const [cupFaces, setCupFaces] = useState<number[]>([]);
-  const showAd = useTableAdAllowed(null);
+  const showAd = useTableAdAllowed(false);
 
   // Sounds and the dice cup follow what the model reports. The model plays nothing itself.
   function onChange(change: BoardChange) {

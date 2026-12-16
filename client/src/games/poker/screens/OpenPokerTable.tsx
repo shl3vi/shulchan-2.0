@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useRemoteConfig } from "@/game/UpdateNotice";
-import { pokerConfig } from "@/games/poker/types";
+import { pokerConfig } from "@/games/poker/model/view";
 import { isRtl, t } from "@/i18n";
 
 const BLINDS = [1, 2, 5, 10];

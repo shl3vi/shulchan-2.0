@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Animated, Pressable, StyleSheet, Text, View } from "react-native";
-import { DieFace } from "@/games/dice/Die";
+import { DieFace } from "@/games/dice/screens/Die";
 import {
   bestBox,
   LOWER,
@@ -12,7 +12,7 @@ import {
   upperTotal,
   type Category,
   type DicePlayer,
-} from "@/games/dice/scoring";
+} from "@/games/dice/model/card";
 import { t, type MessageKey } from "@/i18n";
 
 const LABEL: Record<(typeof LOWER)[number], MessageKey> = {

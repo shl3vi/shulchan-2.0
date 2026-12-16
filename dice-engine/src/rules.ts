@@ -1,25 +1,18 @@
-import { randomInt } from "node:crypto";
+/**
+ * The dice game's rules: the one copy. The engine service runs them to decide every action, and
+ * the app imports this same file (as `@rules/dice`) to show what each box would score. So this
+ * file imports nothing: no Node, no React, no randomness of its own. The engine hands `apply`
+ * the dice.
+ */
 
+/** The six number boxes at the top of the card. */
+export const UPPER = ["ones", "twos", "threes", "fours", "fives", "sixes"] as const;
+/** The seven boxes below them. */
+export const LOWER = ["threeKind", "fourKind", "fullHouse", "smallStraight", "largeStraight", "fiveKind", "chance"] as const;
 /** The thirteen boxes on a scorecard, in the order the card shows them. */
-export const CATEGORIES = [
-  "ones",
-  "twos",
-  "threes",
-  "fours",
-  "fives",
-  "sixes",
-  "threeKind",
-  "fourKind",
-  "fullHouse",
-  "smallStraight",
-  "largeStraight",
-  "fiveKind",
-  "chance",
-] as const;
+export const CATEGORIES = [...UPPER, ...LOWER] as const;
 
 export type Category = (typeof CATEGORIES)[number];
-
-const UPPER: Category[] = ["ones", "twos", "threes", "fours", "fives", "sixes"];
 export const UPPER_BONUS_AT = 63;
 export const UPPER_BONUS = 35;
 export const FIVE_KIND_BONUS = 100;
@@ -62,9 +55,8 @@ export type Action =
 
 export class IllegalAction extends Error {}
 
-function die() {
-  return randomInt(1, 7);
-}
+/** Rolls one die, 1 to 6. Only the engine rolls for real. */
+export type RollDie = () => number;
 
 function counts(dice: number[]) {
   const out = [0, 0, 0, 0, 0, 0, 0];
@@ -74,6 +66,11 @@ function counts(dice: number[]) {
 
 function sum(dice: number[]) {
   return dice.reduce((total, face) => total + face, 0);
+}
+
+/** All five dice show the same face. */
+export function isFiveKind(dice: number[]) {
+  return counts(dice).includes(5);
 }
 
 function hasRun(dice: number[], length: number) {
@@ -95,7 +92,7 @@ export function scoreFor(category: Category, dice: number[], player?: Player): n
   const tally = counts(dice);
   const most = Math.max(...tally);
   const joker = most === 5 && player?.scores.fiveKind !== undefined;
-  const upper = UPPER.indexOf(category);
+  const upper = (UPPER as readonly Category[]).indexOf(category);
   if (upper >= 0) return tally[upper + 1] * (upper + 1);
   switch (category) {
     case "threeKind":
@@ -175,7 +172,7 @@ export function present(game: Game): Game {
   return { ...game, players: game.players.map((player) => ({ ...player, total: total(player) })) };
 }
 
-export function apply(game: Game, playerId: string, action: Action): Game {
+export function apply(game: Game, playerId: string, action: Action, die: RollDie): Game {
   if (game.phase === "over") throw new IllegalAction("The game is over");
   const current = game.players[game.turn];
   if (!current || current.id !== playerId) throw new IllegalAction("Not your turn");
@@ -201,7 +198,7 @@ export function apply(game: Game, playerId: string, action: Action): Game {
     if (!CATEGORIES.includes(action.category)) throw new IllegalAction("Invalid request");
     if (current.scores[action.category] !== undefined) throw new IllegalAction("That box is already used");
     const points = scoreFor(action.category, game.dice, current);
-    const extraFive = counts(game.dice).includes(5) && current.scores.fiveKind === 50;
+    const extraFive = isFiveKind(game.dice) && current.scores.fiveKind === 50;
     const scored: Player = {
       ...current,
       scores: { ...current.scores, [action.category]: points },

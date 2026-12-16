@@ -1,6 +1,6 @@
 import type { GameEntry } from "@/games/types";
-import { OpenPokerTable } from "./OpenPokerTable";
-import { PokerScreen } from "./PokerScreen";
+import { OpenPokerTable } from "./screens/OpenPokerTable";
+import { PokerScreen } from "./screens/PokerScreen";
 
 export const poker: GameEntry = {
   Screen: PokerScreen,

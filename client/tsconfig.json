@@ -11,6 +11,12 @@
       ],
       "@rules/backgammon": [
         "../backgammon-engine/src/rules.ts"
+      ],
+      "@rules/dice": [
+        "../dice-engine/src/rules.ts"
+      ],
+      "@rules/tiles": [
+        "../tiles-engine/src/rules.ts"
       ]
     }
   },

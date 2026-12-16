@@ -2,8 +2,8 @@ import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } f
 import { Animated, Easing, Modal, Pressable, StyleSheet, Text, View } from "react-native";
 import Svg, { Defs, LinearGradient, Path, Stop } from "react-native-svg";
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { betAnchor, FELT, RAIL, SEAT_CENTERS, SEAT_H, SEAT_TOP, SEAT_W, STAGE_H, STAGE_W } from "@/games/poker/tableStage";
-import type { Card, PokerAction } from "@/games/poker/types";
+import type { Card, PokerAction } from "@/games/poker/model/view";
+import { betAnchor, FELT, RAIL, SEAT_CENTERS, SEAT_H, SEAT_TOP, SEAT_W, STAGE_H, STAGE_W } from "@/games/poker/screens/tableStage";
 import { ownChipJustPlayed, playOwnChip, playSfx, type Sfx } from "@/game/sfx";
 import { t } from "@/i18n";
 import { RoomLight } from "@/table/TableControls";

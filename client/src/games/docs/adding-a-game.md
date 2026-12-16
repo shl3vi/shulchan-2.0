@@ -1,6 +1,7 @@
 # Adding a game
 
-A new game starts split. Do not add it to `NOT_YET_SPLIT` in `src/games/layers.test.ts`.
+A new game starts split: `src/games/layers.test.ts` fails until it has `index.ts`, `model/` and
+`screens/`, and a `@rules/<game>` path.
 
 ## 1. The rules
 

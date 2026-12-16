@@ -1,6 +1,6 @@
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { colorOf, isJoker, numberOf } from "@/games/tiles/rules";
+import { colorOf, isJoker, numberOf } from "@/games/tiles/model/rack";
 
 const INK: Record<string, string> = { r: "#d22f27", b: "#1d64c8", o: "#e07b00", k: "#1f1b24" };
 

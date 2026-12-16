@@ -1,19 +1,19 @@
-import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Animated, Easing, Modal, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { StatusBar } from "expo-status-bar";
 import { useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTableAdAllowed } from "@/ads/placement";
-import { useGameSession } from "@/game/GameSession";
 import { SeatSafety } from "@/game/SeatSafety";
 import { TableHold } from "@/game/TableHold";
 import { playSfx } from "@/game/sfx";
 import type { Credentials, PublicPlayer } from "@/game/types";
-import { DieFace, TrayDie } from "@/games/dice/Die";
-import { Scorecard } from "@/games/dice/Scorecard";
-import { isFiveKind, LOWER, ROLLS_PER_TURN, scoreFor, totalOf, type Category, type DiceGame, type DicePlayer } from "@/games/dice/scoring";
-import { diceView, type DiceView } from "@/games/dice/view";
+import { isFiveKind, LOWER, ROLLS_PER_TURN, totalOf, type Category, type DicePlayer } from "@/games/dice/model/card";
+import { DICE_ERRORS } from "@/games/dice/model/errors";
+import { useDice, type DiceChange } from "@/games/dice/model/useDice";
+import { DieFace, TrayDie } from "@/games/dice/screens/Die";
+import { Scorecard } from "@/games/dice/screens/Scorecard";
 import { t, type MessageKey } from "@/i18n";
 import { SeatVideo } from "@/media/SeatVideo";
 import { useTableVideo } from "@/media/useTableVideo";
@@ -23,7 +23,6 @@ import { SeatStrip, type StripSeat } from "@/table/SeatStrip";
 import { tableStyles } from "@/table/tableStyles";
 import { useBlockedVideo } from "@/table/useBlockedVideo";
 import { ConfirmDialog } from "@/ui/ConfirmDialog";
-import { DICE_ERRORS } from "./errors";
 
 type VideoTrackLike = Parameters<typeof SeatVideo>[0]["track"];
 
@@ -43,7 +42,6 @@ const BOX_LABEL: Record<Category, MessageKey> = {
   chance: "dcChance",
 };
 
-const NO_HOLD = [false, false, false, false, false];
 const STRIP_FACES = [6, 6, 6, 6, 6];
 
 /** The video tiles along the top, one per player in the game, or per seated player before it starts. */
@@ -123,40 +121,16 @@ function RollPips({ left }: { left: number }) {
   );
 }
 
-function DiceTable({
-  credentials,
-  state,
-  view,
-  emit,
-  error,
-  errorCode,
-  onDismissError,
-  onPause,
-  onLeave,
-}: {
-  credentials: Credentials;
-  state: NonNullable<ReturnType<typeof useGameSession>["state"]>;
-  view: DiceView;
-  emit: (event: string, body?: unknown) => void;
-  error: string | null;
-  errorCode: string | null;
-  onDismissError: () => void;
-  onPause: (paused: boolean) => void;
-  onLeave: () => void;
-}) {
+/**
+ * The flat (2D) dice table. It draws what `useDice` holds and sends intents back through
+ * `dispatch`. Game logic lives in the model, never here: a 3D table would replace this file and
+ * keep the model as it is.
+ */
+export function DiceScreen({ credentials }: { credentials: Credentials }) {
+  const router = useRouter();
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
-  const showAd = useTableAdAllowed(null);
-  const paused = state.paused === true;
-  const isAdmin = state.you?.isAdmin === true;
-  const youId = state.you?.id;
-  const video = useTableVideo(credentials, paused, "dice");
-  useBlockedVideo(video.holdOff, state.players);
-
-  const game = view.play;
-  const [held, setHeld] = useState<boolean[]>(NO_HOLD);
-  const [rollSent, setRollSent] = useState(false);
-  const [selected, setSelected] = useState<Category | null>(null);
+  const showAd = useTableAdAllowed(false);
   const [pinned, setPinned] = useState<{ id: string; turn: string } | null>(null);
   const [showing, setShowing] = useState<{ playerId: string; category: Category } | null>(null);
   const [burst, setBurst] = useState(0);
@@ -164,97 +138,68 @@ function DiceTable({
   const [menuSheet, setMenuSheet] = useState<"info" | "rules" | "log" | null>(null);
   const [seatSheet, setSeatSheet] = useState<PublicPlayer | null>(null);
   const [confirmRestart, setConfirmRestart] = useState(false);
-  const seenLast = useRef("");
-  const seenPhase = useRef<string | null>(null);
   const showTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const current = game && game.phase === "playing" ? game.players[game.turn] : undefined;
-  const myTurn = !paused && current != null && current.id === youId;
-  const inGame = game != null && game.players.some((player) => player.id === youId && !player.left);
-  const rolled = game != null && game.rollsLeft < ROLLS_PER_TURN;
-  const turnKey = game ? `${game.turn}:${game.players.map((player) => Object.keys(player.scores).length).join(",")}` : "";
-  const over = game?.phase === "over";
+  // Applause, the chip sound and the call-out follow what the model reports. The model plays nothing itself.
+  function onChange(change: DiceChange) {
+    if (change.ended) playSfx("applause");
+    const last = change.scored;
+    if (!last) return;
+    setShowing({ playerId: last.playerId, category: last.category });
+    setToast(`${last.mine ? t("dcYou") : last.name} +${last.points} · ${t(BOX_LABEL[last.category])}`);
+    playSfx("chip");
+    if (showTimer.current) clearTimeout(showTimer.current);
+    showTimer.current = setTimeout(() => setShowing(null), 1700);
+    if (toastTimer.current) clearTimeout(toastTimer.current);
+    toastTimer.current = setTimeout(() => setToast(null), 2200);
+  }
 
-  // What the server says, adopted as it arrives: the kept dice, the end of a pending roll, a score to call out.
-  const adopt = useEffectEvent((next: DiceGame | null) => {
-    setRollSent(false);
-    setHeld(next?.held ?? NO_HOLD);
-    if (!next) return;
-    if (seenPhase.current === "playing" && next.phase === "over") playSfx("applause");
-    seenPhase.current = next.phase;
-    const lastKey = next.last ? `${next.last.playerId}:${next.last.category}:${next.rolls}` : "";
-    if (lastKey && lastKey !== seenLast.current) {
-      const first = seenLast.current === "";
-      seenLast.current = lastKey;
-      if (!first && next.last) {
-        const who = next.players.find((player) => player.id === next.last!.playerId);
-        setSelected(null);
-        setShowing({ playerId: next.last.playerId, category: next.last.category });
-        setToast(`${who?.id === youId ? t("dcYou") : who?.name ?? ""} +${next.last.points} · ${t(BOX_LABEL[next.last.category])}`);
-        playSfx("chip");
-        if (showTimer.current) clearTimeout(showTimer.current);
-        showTimer.current = setTimeout(() => setShowing(null), 1700);
-        if (toastTimer.current) clearTimeout(toastTimer.current);
-        toastTimer.current = setTimeout(() => setToast(null), 2200);
-      }
-    } else if (!lastKey) {
-      seenLast.current = "none";
-    }
-  });
-  // Syncing with the server's game, as the backgammon table does with its board.
-  useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    adopt(game);
-  }, [game]);
+  const m = useDice(onChange);
+  const { game, youId, current, myTurn, inGame, rolled, over, turnKey, held, selected, lineup, watchers, ranking, canHold, canRoll, selectedPoints } = m;
+  const setSelected = m.select;
+  const { paused, isAdmin, error, errorCode } = m.table;
+  const onPause = m.table.setPaused;
+  const onDismissError = m.table.dismissError;
+  const video = useTableVideo(credentials, paused, "dice");
+  useBlockedVideo(video.holdOff, m.table.players);
 
   useEffect(() => () => {
     if (showTimer.current) clearTimeout(showTimer.current);
     if (toastTimer.current) clearTimeout(toastTimer.current);
   }, []);
 
-  const lineup: DicePlayer[] = game
-    ? game.players
-    : [...state.players].sort((a, b) => a.seat - b.seat).slice(0, 6).map((player) => ({ id: player.id, name: player.name, scores: {}, fiveKindBonus: 0 }));
-  const watchers = state.players.filter((player) => !lineup.some((entry) => entry.id === player.id));
+  if (!m.ready) return <View style={styles.screen} />;
 
   const winnerId = over ? game!.winners[0] : undefined;
   const defaultView = showing?.playerId ?? (over ? winnerId : current?.id) ?? youId;
   const viewingId = pinned && pinned.turn === turnKey ? pinned.id : defaultView;
   const viewed = game?.players.find((player) => player.id === viewingId) ?? game?.players.find((player) => player.id === youId) ?? game?.players[0];
   const viewedIsCurrent = viewed != null && current != null && viewed.id === current.id && !showing;
-  const preview = viewedIsCurrent && rolled && !rollSent;
-  const canScore = myTurn && viewedIsCurrent && rolled && !rollSent;
-  const canHold = myTurn && rolled && game!.rollsLeft > 0 && !rollSent;
-  const canRoll = myTurn && game!.rollsLeft > 0 && !rollSent && !(rolled && held.every(Boolean));
+  const preview = viewedIsCurrent && rolled && !m.rollSent;
+  const canScore = m.canScoreNow && viewedIsCurrent;
 
   const traySize = Math.min(56, Math.floor((Math.min(width, 520) - 32 - 28 - 4 * 12) / 5));
 
-  function send(type: string, body: object = {}) {
-    if (paused) return;
-    emit("move", { type, ...body });
+  function onLeave() {
+    void m.table.leave().then(() => router.dismissTo("/"));
   }
 
   function roll() {
     if (!canRoll) return;
-    setRollSent(true);
-    setSelected(null);
     playSfx("diceClack", 0.9);
-    send("roll");
+    m.dispatch({ type: "roll" });
   }
 
   function toggle(index: number) {
     if (!canHold) return;
-    const next = held.map((value, at) => (at === index ? !value : value));
-    setHeld(next);
     playSfx("diceClack", 0.25);
-    send("hold", { held: next });
+    m.dispatch({ type: "hold", index });
   }
 
   function score() {
     if (!canScore || !selected) return;
-    send("score", { category: selected });
-    setSelected(null);
+    m.dispatch({ type: "score", category: selected });
   }
 
   function onLanded() {
@@ -262,14 +207,13 @@ function DiceTable({
   }
 
   function share() {
-    shareTable(credentials.gameId, state.password);
+    shareTable(credentials.gameId, m.table.password);
   }
 
   function restart() {
     if (game?.phase === "playing") setConfirmRestart(true);
-    else send("start");
+    else m.dispatch({ type: "start" });
   }
-
 
   let status = "";
   if (!game || over) status = "";
@@ -277,14 +221,11 @@ function DiceTable({
   else if (myTurn) status = !rolled ? t("dcRollFirst") : game.rollsLeft === 0 ? t("dcPickBox") : t("dcKeepHint");
   else if (current) status = t("dcTheirTurn", { name: current.name });
 
-  const selectedPoints = selected && game && current ? scoreFor(selected, game.dice, current) : 0;
-  const ranking = over ? [...game!.players].sort((a, b) => totalOf(b) - totalOf(a)) : [];
-
   let action: ReactNode = null;
   if (!game || over) {
-    const seated = state.players.some((player) => player.id === youId);
+    const seated = m.table.players.some((player) => player.id === youId);
     action = seated ? (
-      <Pressable style={({ pressed }) => [styles.primary, pressed ? styles.pressed : null, paused ? styles.primaryOff : null]} disabled={paused} onPress={() => send("start")}>
+      <Pressable style={({ pressed }) => [styles.primary, pressed ? styles.pressed : null, paused ? styles.primaryOff : null]} disabled={paused} onPress={() => m.dispatch({ type: "start" })}>
         <Ionicons name={over ? "refresh" : "play"} size={20} color="#1c1917" />
         <Text style={styles.primaryText}>{over ? t("dcPlayAgain") : t("dcStart")}</Text>
       </Pressable>
@@ -333,7 +274,7 @@ function DiceTable({
             maxHeight={106}
             seats={diceSeats({
               lineup,
-              seated: state.players,
+              seated: m.table.players,
               youId,
               tracks: video.tracks,
               closing: video.closing,
@@ -437,7 +378,7 @@ function DiceTable({
                   </View>
                 ))}
               </View>
-              {state.players.length < 2 ? (
+              {m.table.players.length < 2 ? (
                 <Pressable style={styles.invite} onPress={share}>
                   <Ionicons name="person-add" size={18} color="#c8ceff" />
                   <Text style={styles.inviteText}>{t("inviteFriend")}</Text>
@@ -487,7 +428,7 @@ function DiceTable({
                 <>
                   <Text style={styles.sheetTitle}>{t("tableInfo")}</Text>
                   <CopyField label={t("tableId")} value={credentials.gameId} />
-                  {state.password ? <CopyField label={t("password")} value={state.password} /> : null}
+                  {m.table.password ? <CopyField label={t("password")} value={m.table.password} /> : null}
                   <Pressable style={styles.cancel} onPress={share}>
                     <Text style={styles.cancelText}>{t("inviteFriend")}</Text>
                   </Pressable>
@@ -508,7 +449,7 @@ function DiceTable({
               ) : (
                 <>
                   <Text style={styles.sheetTitle}>{t("winLog")}</Text>
-                  {view.log.length === 0 ? <Text style={styles.statsLine}>{t("winLogEmpty")}</Text> : [...view.log].reverse().slice(0, 12).map((entry, index) => (
+                  {m.log.length === 0 ? <Text style={styles.statsLine}>{t("winLogEmpty")}</Text> : [...m.log].reverse().slice(0, 12).map((entry, index) => (
                     <Text key={index} style={styles.statsLine}>
                       {entry.scores.map((line) => `${line.name} ${line.total}`).join(" · ")}
                     </Text>
@@ -561,10 +502,10 @@ function DiceTable({
           confirmTone="danger"
           onConfirm={() => {
             setConfirmRestart(false);
-            send("start");
+            m.dispatch({ type: "start" });
           }}
         />
-        <TableHold top={insets.top + 56} paused={paused} idleCloseAt={state.idleCloseAt} serverNow={state.serverNow} isAdmin={isAdmin} onPause={onPause} />
+        <TableHold top={insets.top + 56} paused={paused} idleCloseAt={m.table.idleCloseAt} serverNow={m.table.serverNow} isAdmin={isAdmin} onPause={onPause} />
         {error ? <ErrorBanner message={tableError(error, errorCode, DICE_ERRORS)} onClose={onDismissError} /> : null}
         {video.videoNotice ? <VideoNotice message={video.videoNotice} onClose={video.dismissVideoNotice} /> : null}
         <CameraButton on={video.cameraOn} held={paused} onToggle={video.setCamera} />
@@ -572,28 +513,6 @@ function DiceTable({
       </View>
       <TableFooter showAd={showAd} />
     </View>
-  );
-}
-
-export function DiceScreen({ credentials }: { credentials: Credentials }) {
-  const router = useRouter();
-  const { state, error, errorCode, dismissError, setPaused, leave, emit } = useGameSession();
-  const view = diceView(state);
-  if (!state || !view) return <View style={styles.screen} />;
-  return (
-    <DiceTable
-      credentials={credentials}
-      state={state}
-      view={view}
-      emit={emit}
-      error={error}
-      errorCode={errorCode}
-      onDismissError={dismissError}
-      onPause={setPaused}
-      onLeave={() => {
-        void leave().then(() => router.dismissTo("/"));
-      }}
-    />
   );
 }
 

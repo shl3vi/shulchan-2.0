@@ -1,4 +1,4 @@
-import { timingSafeEqual } from "node:crypto";
+import { randomInt, timingSafeEqual } from "node:crypto";
 import express from "express";
 import { apply, IllegalAction, leave, newGame, present, type Action, type Game } from "./rules.js";
 
@@ -53,7 +53,7 @@ app.post("/apply", (req, res) => {
     return;
   }
   try {
-    res.json(present(apply(game, playerId, action)));
+    res.json(present(apply(game, playerId, action, () => randomInt(1, 7))));
   } catch (error) {
     refuse(res, error);
   }

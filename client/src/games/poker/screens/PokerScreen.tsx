@@ -5,14 +5,15 @@ import { StatusBar } from "expo-status-bar";
 import { useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTableAdAllowed } from "@/ads/placement";
-import { useGameSession } from "@/game/GameSession";
 import { SeatSafety } from "@/game/SeatSafety";
 import { TableHold } from "@/game/TableHold";
 import { playSfx } from "@/game/sfx";
 import type { Credentials } from "@/game/types";
-import { pokerView, type Card, type PokerView, type RebuyRule } from "@/games/poker/types";
-import { ActionDock, heroDealDelays, PokerTableLayout, SPOTLIGHT_DELAY_MS, type SeatSlot } from "@/games/poker/PokerTableLayout";
-import { usePokerMoves } from "@/games/poker/usePokerMoves";
+import { POKER_ERRORS } from "@/games/poker/model/errors";
+import { nextRebuyRule, nextTurnSeconds, stepBlind } from "@/games/poker/model/settings";
+import { usePoker } from "@/games/poker/model/usePoker";
+import type { RebuyRule } from "@/games/poker/model/view";
+import { ActionDock, heroDealDelays, PokerTableLayout, SPOTLIGHT_DELAY_MS, type SeatSlot } from "@/games/poker/screens/PokerTableLayout";
 import { t } from "@/i18n";
 import { SeatVideo } from "@/media/SeatVideo";
 import { useTableVideo } from "@/media/useTableVideo";
@@ -20,7 +21,6 @@ import { CameraButton, TableMenu, TalkButton } from "@/table/TableControls";
 import { CopyField, ErrorBanner, HomeButton, shareTable, TableFooter, tableError, VideoNotice } from "@/table/TableParts";
 import { tableStyles } from "@/table/tableStyles";
 import { useBlockedVideo } from "@/table/useBlockedVideo";
-import { POKER_ERRORS } from "./errors";
 
 /** Poker's own refusals, by the server's code, then the ones every table shares. */
 function pokerError(message: string, code: string | null, range?: { min: number; max: number } | null) {
@@ -28,32 +28,7 @@ function pokerError(message: string, code: string | null, range?: { min: number;
   return tableError(message, code, POKER_ERRORS);
 }
 
-/** The turn lengths the admin steps through, one tap at a time. */
-const TURN_SECONDS_CHOICES = [15, 20, 30, 45, 60, 90, 120];
-
-function nextTurnSeconds(current: number) {
-  return TURN_SECONDS_CHOICES.find((seconds) => seconds > current) ?? TURN_SECONDS_CHOICES[0]!;
-}
-
-/** Small blinds the admin steps through with − and +. */
-const SMALL_BLIND_STEPS = [1, 2, 3, 5, 10, 15, 20, 25, 50, 75, 100, 150, 200, 250, 500, 750, 1000, 1500, 2000, 2500, 5000, 10000];
-
-function stepBlind(current: number, direction: -1 | 1) {
-  if (direction > 0) return SMALL_BLIND_STEPS.find((value) => value > current) ?? current;
-  return [...SMALL_BLIND_STEPS].reverse().find((value) => value < current) ?? current;
-}
-
-const REBUY_RULES: RebuyRule[] = ["any", "busted", "off"];
 const REBUY_LABEL = { any: "rebuyAny", busted: "rebuyBusted", off: "rebuyOff" } as const;
-
-/** Whether this player may buy more chips now under the table's rule. */
-function mayRebuy(game: PokerView | null, youId: string | undefined) {
-  const rule = game?.rebuy ?? "any";
-  if (rule === "any") return true;
-  if (rule === "off") return false;
-  const me = youId ? game?.seats[youId] : undefined;
-  return me != null && me.stack === 0 && !me.inHand;
-}
 
 function Stepper({ value, onMinus, onPlus, minusOff, plusOff }: {
   value: string;
@@ -75,16 +50,34 @@ function Stepper({ value, onMinus, onPlus, minusOff, plusOff }: {
   );
 }
 
+/**
+ * The flat (2D) poker table. It draws what `usePoker` holds and sends intents back through
+ * `dispatch`. A 3D table would replace this file and keep the model as it is.
+ */
 export function PokerScreen({ credentials }: { credentials: Credentials }) {
   const insets = useSafeAreaInsets();
   const router = useRouter();
-  const { state, error, errorCode, dismissError, setPaused, leave, removePlayer, transferAdmin } = useGameSession();
-  const game = pokerView(state);
-  const hand = game?.hand ?? null;
-  const toActId = state?.status.toAct[0] ?? null;
-  const { startHand, setAutoDeal, setTurnSeconds, setTableSettings, act, rebuy } = usePokerMoves();
-  const video = useTableVideo(credentials, state?.paused === true, "poker");
-  const showAd = useTableAdAllowed(state);
+
+  // Applause for everyone at the table when a hand ends, as the winner's seat grows.
+  const applause = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const m = usePoker((change) => {
+    if (!change.handEnded) return;
+    if (applause.current) clearTimeout(applause.current);
+    applause.current = setTimeout(() => playSfx("applause"), SPOTLIGHT_DELAY_MS);
+  });
+  useEffect(() => () => {
+    if (applause.current) clearTimeout(applause.current);
+  }, []);
+  const { game, hand, toActId, turnLeftMs, pot } = m;
+  const { error, errorCode, dismissError, setPaused, leave, removePlayer, transferAdmin } = m.table;
+  const { paused, isAdmin } = m;
+  const players = m.table.players;
+  const startHand = () => m.dispatch({ type: "deal" });
+  const setAutoDeal = (enabled: boolean) => m.dispatch({ type: "autoDeal", enabled });
+  const setTurnSeconds = (seconds: number) => m.dispatch({ type: "turnTime", seconds });
+  const setTableSettings = (settings: { smallBlind?: number; buyIn?: number; rebuy?: RebuyRule }) => m.dispatch({ type: "settings", ...settings });
+  const video = useTableVideo(credentials, m.paused, "poker");
+  const showAd = useTableAdAllowed(m.handInPlay);
   const [sheet, setSheet] = useState<"stats" | "admin" | null>(null);
   const [info, setInfo] = useState(false);
   const [buying, setBuying] = useState(false);
@@ -92,12 +85,7 @@ export function PokerScreen({ credentials }: { credentials: Credentials }) {
   const [buyChips, setBuyChips] = useState(0);
   const hold = useRef<ReturnType<typeof setInterval> | null>(null);
   const holdStart = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const you = state?.you;
-  const pot = game?.pots.reduce((sum, entry) => sum + entry.size, 0) ?? 0;
   const buyStep = Math.max(1, game?.bigBlind ?? 1);
-  // Time left as the server saw it, so a wrong phone clock does not matter.
-  const turnDeadline = state?.status.turnDeadline;
-  const turnLeftMs = turnDeadline != null && state?.serverNow != null ? Math.max(0, turnDeadline - state.serverNow) : undefined;
 
   // A different player at this phone starts with no seat open.
   const [seatFor, setSeatFor] = useState(credentials?.playerId);
@@ -106,23 +94,7 @@ export function PokerScreen({ credentials }: { credentials: Credentials }) {
     setSeatId(null);
   }
 
-  useBlockedVideo(video.holdOff, state?.players);
-
-  // Applause for everyone at the table when a poker hand ends, as the winner's seat grows.
-  // Not on the first snapshot.
-  const lastRound = useRef<string | null | undefined>(undefined);
-  const applause = useRef<ReturnType<typeof setTimeout> | null>(null);
-  useEffect(() => {
-    if (!game) return;
-    const before = lastRound.current;
-    lastRound.current = game.round;
-    if (before == null || game.round != null || game.lastWinners.length === 0) return;
-    if (applause.current) clearTimeout(applause.current);
-    applause.current = setTimeout(() => playSfx("applause"), SPOTLIGHT_DELAY_MS);
-  }, [game]);
-  useEffect(() => () => {
-    if (applause.current) clearTimeout(applause.current);
-  }, []);
+  useBlockedVideo(video.holdOff, players);
 
   function stopBuy() {
     if (holdStart.current) clearTimeout(holdStart.current);
@@ -140,10 +112,10 @@ export function PokerScreen({ credentials }: { credentials: Credentials }) {
     }, 320);
   }
 
-  const winnerSeats = new Set(game?.round == null ? (game?.lastWinners ?? []).map((winner) => winner.seat) : []);
+  const winnerSeats = m.winnerSeats;
   const seats: (SeatSlot | undefined)[] = [];
-  for (const player of state?.players ?? []) {
-    const isYou = player.id === you?.id;
+  for (const player of players) {
+    const isYou = player.id === m.youId;
     const track = video.tracks.get(player.id);
     seats[player.seat] = {
       id: player.id,
@@ -152,7 +124,7 @@ export function PokerScreen({ credentials }: { credentials: Credentials }) {
       bet: game?.seats[player.id]?.betSize ?? 0,
       toAct: toActId === player.id,
       ...(toActId === player.id && turnLeftMs != null
-        ? { turnLeftMs, turnTotalMs: (game?.turnSeconds ?? 30) * 1000, turnStamp: state?.serverNow }
+        ? { turnLeftMs, turnTotalMs: (game?.turnSeconds ?? 30) * 1000, turnStamp: m.serverNow }
         : {}),
       isYou,
       inHand: game?.seats[player.id]?.inHand ?? false,
@@ -163,10 +135,10 @@ export function PokerScreen({ credentials }: { credentials: Credentials }) {
   }
 
   function share() {
-    shareTable(credentials.gameId, state?.password);
+    shareTable(credentials.gameId, m.table.password);
   }
 
-  if (!state || !game) {
+  if (!m.ready || !game) {
     return (
       <View style={styles.screen}>
         <StatusBar style="light" />
@@ -181,18 +153,15 @@ export function PokerScreen({ credentials }: { credentials: Credentials }) {
       <View style={styles.stage}>
         <PokerTableLayout
           seats={seats}
-          shown={(game?.shownCards ?? []).reduce<Card[][]>((cards, shown) => {
-            cards[shown.seat] = shown.cards;
-            return cards;
-          }, [])}
+          shown={m.shown}
           community={game?.communityCards ?? []}
           pot={pot}
           round={game?.round ?? null}
           winners={game?.round == null ? (game?.lastWinners ?? []) : []}
-          onDeal={state?.you?.isAdmin && game.round == null && !state.paused ? startHand : undefined}
+          onDeal={m.canDeal ? startHand : undefined}
           onSeat={(index) => {
-            const player = state?.players.find((seat) => seat.seat === index);
-            if (!player || player.id === you?.id) return;
+            const player = players.find((seat) => seat.seat === index);
+            if (!player || player.id === m.youId) return;
             setSeatId(player.id);
           }}
         />
@@ -201,7 +170,7 @@ export function PokerScreen({ credentials }: { credentials: Credentials }) {
             <Pressable style={styles.sheet} onPress={() => {}}>
               <Text style={styles.sheetTitle}>{sheet === "admin" ? t("adminOptions") : t("statistics")}</Text>
               {sheet === "stats" ? (
-                (state?.players ?? []).length === 0 ? (
+                players.length === 0 ? (
                   <Text style={styles.statsLine}>{t("noPlayers")}</Text>
                 ) : (
                   <View style={styles.statsTable}>
@@ -210,7 +179,7 @@ export function PokerScreen({ credentials }: { credentials: Credentials }) {
                       <Text style={[styles.statsCell, styles.statsNum, styles.statsHeadText]}>{t("stack")}</Text>
                       <Text style={[styles.statsCell, styles.statsNum, styles.statsHeadText]}>{t("putInHeader")}</Text>
                     </View>
-                    {(state?.players ?? []).map((player) => (
+                    {players.map((player) => (
                       <View key={player.id} style={styles.statsRow}>
                         <Text style={styles.statsCell} numberOfLines={1}>{player.name}</Text>
                         <Text style={[styles.statsCell, styles.statsNum]}>{game.seats[player.id]?.stack ?? 0}</Text>
@@ -222,8 +191,8 @@ export function PokerScreen({ credentials }: { credentials: Credentials }) {
                 )
               ) : (
                 <>
-                  <Pressable style={styles.statsRow} onPress={() => { setPaused(state?.paused !== true); setSheet(null); }}>
-                    <Text style={styles.statsLine}>{state?.paused ? t("resumeTable") : t("pauseTable")}</Text>
+                  <Pressable style={styles.statsRow} onPress={() => { setPaused(!paused); setSheet(null); }}>
+                    <Text style={styles.statsLine}>{paused ? t("resumeTable") : t("pauseTable")}</Text>
                   </Pressable>
                   <Pressable style={styles.statsRow} onPress={() => setAutoDeal(game?.autoDeal !== true)}>
                     <Text style={styles.statsLine}>{t("autoDeal")}</Text>
@@ -271,8 +240,7 @@ export function PokerScreen({ credentials }: { credentials: Credentials }) {
                         <Pressable
                           style={styles.statsRow}
                           onPress={() => {
-                            const rule = game.rebuy ?? "any";
-                            setTableSettings({ rebuy: REBUY_RULES[(REBUY_RULES.indexOf(rule) + 1) % REBUY_RULES.length] });
+                            setTableSettings({ rebuy: nextRebuyRule(game.rebuy ?? "any") });
                           }}
                           accessibilityRole="button"
                         >
@@ -282,11 +250,11 @@ export function PokerScreen({ credentials }: { credentials: Credentials }) {
                       </>
                     );
                   })()}
-                  {(state?.players ?? []).length === 0 ? <Text style={styles.statsLine}>{t("noPlayers")}</Text> : null}
-                  {(state?.players ?? []).map((player) => (
+                  {players.length === 0 ? <Text style={styles.statsLine}>{t("noPlayers")}</Text> : null}
+                  {players.map((player) => (
                     <View key={player.id} style={styles.statsRow}>
                       <Text style={styles.statsLine}>{player.name}</Text>
-                      {player.id !== you?.id ? (
+                      {player.id !== m.youId ? (
                         <View style={styles.statsActions}>
                           {player.web ? null : (
                             <Pressable onPress={() => transferAdmin(player.id)}>
@@ -313,8 +281,8 @@ export function PokerScreen({ credentials }: { credentials: Credentials }) {
             <Pressable style={styles.sheet} onPress={() => {}}>
               <Text style={styles.sheetTitle}>{t("tableInfo")}</Text>
               <CopyField label={t("tableId")} value={credentials.gameId} />
-              {state?.password ? <CopyField label={t("password")} value={state.password} /> : null}
-              {state ? (
+              {m.table.password ? <CopyField label={t("password")} value={m.table.password} /> : null}
+              {m.ready ? (
                 <Text style={styles.statsLine}>
                   {t("blindsAndBuyIn", { small: game.smallBlind, big: game.bigBlind, buyIn: game.buyIn })}
                 </Text>
@@ -341,7 +309,7 @@ export function PokerScreen({ credentials }: { credentials: Credentials }) {
               <Pressable
                 style={styles.cancel}
                 onPress={() => {
-                  rebuy(buyChips);
+                  m.dispatch({ type: "rebuy", amount: buyChips });
                   setBuying(false);
                 }}
               >
@@ -352,10 +320,10 @@ export function PokerScreen({ credentials }: { credentials: Credentials }) {
         </Modal>
         <TableHold
           top={insets.top + 56}
-          paused={state?.paused === true}
-          idleCloseAt={state?.idleCloseAt}
-          serverNow={state?.serverNow}
-          isAdmin={state?.you?.isAdmin === true}
+          paused={paused}
+          idleCloseAt={m.table.idleCloseAt}
+          serverNow={m.serverNow}
+          isAdmin={isAdmin}
           onPause={setPaused}
         />
         {video.videoNotice ? <VideoNotice message={video.videoNotice} onClose={video.dismissVideoNotice} /> : null}
@@ -367,7 +335,7 @@ export function PokerScreen({ credentials }: { credentials: Credentials }) {
               { label: t("inviteFriend"), icon: "invite" as const, onPress: share },
               { label: t("tableInfo"), icon: "info", onPress: () => setInfo(true) },
               { label: t("statistics"), icon: "stats", onPress: () => setSheet("stats") },
-              ...(mayRebuy(game, you?.id)
+              ...(m.mayRebuy
                 ? [{
                     label: t("buyMore"),
                     icon: "buy" as const,
@@ -377,7 +345,7 @@ export function PokerScreen({ credentials }: { credentials: Credentials }) {
                     },
                   }]
                 : []),
-              ...(state?.you?.isAdmin
+              ...(isAdmin
                 ? [{ label: t("adminOptions"), icon: "admin" as const, onPress: () => setSheet("admin") }]
                 : []),
               {
@@ -391,13 +359,13 @@ export function PokerScreen({ credentials }: { credentials: Credentials }) {
             ]}
           />
         </View>
-        <CameraButton on={video.cameraOn} held={state?.paused} onToggle={video.setCamera} />
+        <CameraButton on={video.cameraOn} held={paused} onToggle={video.setCamera} />
         <TalkButton on={video.micOn} onTalk={video.setMic} />
         <Modal visible={seatId != null} transparent animationType="fade" onRequestClose={() => setSeatId(null)}>
           <Pressable style={styles.sheetBackdrop} onPress={() => setSeatId(null)}>
             <Pressable style={styles.sheet} onPress={() => {}}>
-              <Text style={styles.sheetTitle}>{state?.players.find((player) => player.id === seatId)?.name}</Text>
-              {seatId && state?.players.find((player) => player.id === seatId)?.blocked ? null : (
+              <Text style={styles.sheetTitle}>{players.find((player) => player.id === seatId)?.name}</Text>
+              {seatId && players.find((player) => player.id === seatId)?.blocked ? null : (
                 <Pressable
                   style={styles.cancel}
                   onPress={() => {
@@ -408,7 +376,7 @@ export function PokerScreen({ credentials }: { credentials: Credentials }) {
                   <Text style={styles.cancelText}>{seatId && video.muted.has(seatId) ? t("unmuteSeat") : t("muteSeat")}</Text>
                 </Pressable>
               )}
-              {seatId && state?.players.find((player) => player.id === seatId)?.blocked ? null : (
+              {seatId && players.find((player) => player.id === seatId)?.blocked ? null : (
                 <Pressable
                   style={styles.cancel}
                   onPress={() => {
@@ -423,8 +391,8 @@ export function PokerScreen({ credentials }: { credentials: Credentials }) {
                 <SeatSafety
                   credentials={credentials}
                   targetId={seatId}
-                  targetName={state?.players.find((player) => player.id === seatId)?.name ?? ""}
-                  blocked={state?.players.find((player) => player.id === seatId)?.blocked === true}
+                  targetName={players.find((player) => player.id === seatId)?.name ?? ""}
+                  blocked={players.find((player) => player.id === seatId)?.blocked === true}
                   onClose={() => setSeatId(null)}
                 />
               ) : null}
@@ -433,14 +401,14 @@ export function PokerScreen({ credentials }: { credentials: Credentials }) {
         </Modal>
       </View>
       <ActionDock
-        yourTurn={(hand?.legalActions.length ?? 0) > 0 && state?.paused !== true}
+        yourTurn={m.yourTurn}
         actions={hand?.legalActions ?? []}
         chipRange={hand?.chipRange ?? null}
         step={game?.bigBlind ?? 1}
         cards={hand?.holeCards ?? []}
-        dealDelays={heroDealDelays(Object.values(game.seats).filter((seat) => seat.inHand).length)}
-        idleText={state?.paused || game?.round == null ? null : t("waitingTurn")}
-        onAction={(action, chips) => act(action, chips)}
+        dealDelays={heroDealDelays(m.inHandCount)}
+        idleText={paused || game?.round == null ? null : t("waitingTurn")}
+        onAction={(action, chips) => m.dispatch({ type: "act", action, amount: chips })}
       />
       <TableFooter showAd={showAd} />
     </View>
