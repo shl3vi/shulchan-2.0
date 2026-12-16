@@ -1,4 +1,5 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { AppState } from "react-native";
 import { io, type Socket } from "socket.io-client";
 import { API_URL, createTable, joinTable, tableExists } from "@/game/api";
 import { loadSeat, saveSeat } from "@/game/sessionStore";
@@ -48,18 +49,44 @@ export function GameSessionProvider({ children }: { children: ReactNode }) {
   const [socket, setSocket] = useState<Socket | null>(null);
   const [ready, setReady] = useState(false);
   const [online, setOnline] = useState(true);
+  /** The app is in the background, or the browser tab is hidden. */
+  const [away, setAway] = useState(() => AppState.currentState === "background");
   const [serverDown, setServerDown] = useState(false);
 
   useEffect(() => {
-    if (online || !socket) {
-      // The notice goes away the moment the connection is back.
+    if (online || away || !socket) {
+      // The notice goes away the moment the connection is back. Phones cut the connection of an app in
+      // the background, which says nothing about the server, so time spent away never counts.
       // eslint-disable-next-line react-hooks/set-state-in-effect
       setServerDown(false);
       return;
     }
     const timer = setTimeout(() => setServerDown(true), SERVER_DOWN_AFTER_MS);
     return () => clearTimeout(timer);
-  }, [online, socket]);
+  }, [away, online, socket]);
+
+  useEffect(() => {
+    const listener = AppState.addEventListener("change", (next) => {
+      if (next === "background") setAway(true);
+      else if (next === "active") setAway(false);
+    });
+    return () => listener.remove();
+  }, []);
+
+  // Coming back always opens a new connection. The old one may be dead without the phone knowing: it still
+  // looks connected, shows an old table and swallows taps until a ping times out. If it did notice, its next
+  // retry can be 5 seconds away. The new connection gets the table as it is now.
+  useEffect(() => {
+    if (!socket) return;
+    let left = AppState.currentState === "background";
+    const listener = AppState.addEventListener("change", (next) => {
+      if (next === "background") left = true;
+      if (next !== "active" || !left) return;
+      left = false;
+      socket.disconnect().connect();
+    });
+    return () => listener.remove();
+  }, [socket]);
 
   useEffect(() => {
     let live = true;
