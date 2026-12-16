@@ -1,0 +1,339 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Shulchan game layers</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* Diagrams of how each game in the app is split. Open in a browser; the fonts fall back to system fonts offline. */
+:root {
+  --bg: #f5f6f3;
+  --panel: #ffffff;
+  --fg: #1d2420;
+  --muted: #5d6862;
+  --line: #d3d9d4;
+  --felt: #1f6b4a;      /* screens: swappable */
+  --felt-soft: #e2f0e8;
+  --brass: #a8741a;     /* the one copy of the rules */
+  --brass-soft: #f6ecd8;
+  --risk: #b63a2b;
+  --risk-soft: #f8e3df;
+  --font-display: "Space Grotesk", "Segoe UI", system-ui, sans-serif;
+  --font-body: "Inter", system-ui, -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #121714; --panel: #1a211d; --fg: #e4ebe6; --muted: #9aa69f; --line: #34403a;
+    --felt: #5cc495; --felt-soft: #1d3329; --brass: #e0ac52; --brass-soft: #362c1a;
+    --risk: #f08070; --risk-soft: #3a211d; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #121714; --panel: #1a211d; --fg: #e4ebe6; --muted: #9aa69f; --line: #34403a;
+  --felt: #5cc495; --felt-soft: #1d3329; --brass: #e0ac52; --brass-soft: #362c1a;
+  --risk: #f08070; --risk-soft: #3a211d; color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: var(--bg); color: var(--fg);
+  font: 15px/1.6 var(--font-body);
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+main { max-width: 760px; margin: 0 auto; padding-block: 40px 64px; display: flex; flex-direction: column; gap: 44px; }
+h1, h2 { font-family: var(--font-display); text-wrap: balance; margin: 0; line-height: 1.2; }
+h1 { font-size: 2rem; }
+h2 { font-size: 1.3rem; }
+p { margin: 0; max-width: 65ch; }
+a { color: var(--felt); }
+.lede { color: var(--muted); font-size: 1.05rem; }
+section { display: flex; flex-direction: column; gap: 14px; }
+.eyebrow { font: 500 0.72rem/1 var(--font-mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--felt); }
+code { font: 0.86em var(--font-mono); background: var(--felt-soft); padding: 1px 5px; border-radius: 4px; }
+.fig { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; overflow-x: auto; padding: 12px; }
+.fig svg { display: block; width: 100%; min-width: 620px; height: auto; }
+.caption { font-size: 0.85rem; color: var(--muted); }
+/* svg styling via tokens */
+.box { fill: var(--panel); stroke: var(--line); stroke-width: 1.5; }
+.box-ui { fill: var(--felt-soft); stroke: var(--felt); stroke-width: 1.5; }
+.box-ui-later { fill: var(--felt-soft); stroke: var(--felt); stroke-width: 1.5; stroke-dasharray: 5 4; }
+.box-rules { fill: var(--brass-soft); stroke: var(--brass); stroke-width: 1.5; }
+.box-risk { fill: var(--risk-soft); stroke: var(--risk); stroke-width: 1.5; stroke-dasharray: 5 4; }
+.zone { fill: none; stroke: var(--line); stroke-width: 1; stroke-dasharray: 3 4; }
+.t { fill: var(--fg); font: 600 13px var(--font-body); }
+.tm { fill: var(--fg); font: 500 12px var(--font-mono); }
+.ts { fill: var(--muted); font: 400 11.5px var(--font-body); }
+.tz { fill: var(--muted); font: 500 10.5px var(--font-mono); letter-spacing: 0.08em; }
+.tr { fill: var(--risk); font: 600 11.5px var(--font-body); }
+.tf { fill: var(--felt); font: 600 11.5px var(--font-mono); }
+.tb { fill: var(--brass); font: 600 11.5px var(--font-mono); }
+.ar { stroke: var(--muted); stroke-width: 1.5; fill: none; }
+.ar-f { stroke: var(--felt); stroke-width: 1.8; fill: none; }
+.ar-b { stroke: var(--brass); stroke-width: 1.5; fill: none; stroke-dasharray: 4 3; }
+.ar-r { stroke: var(--risk); stroke-width: 1.5; fill: none; stroke-dasharray: 4 3; }
+.head { fill: var(--muted); } .head-f { fill: var(--felt); } .head-b { fill: var(--brass); } .head-r { fill: var(--risk); }
+/* legend, tables, lists */
+.legend { display: flex; flex-wrap: wrap; gap: 8px 18px; font-size: 0.82rem; color: var(--muted); }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.sw { width: 14px; height: 14px; border-radius: 3px; border: 1.5px solid; }
+.tablewrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); }
+table { border-collapse: collapse; width: 100%; font-size: 0.9rem; }
+th, td { text-align: left; padding: 10px 14px; border-bottom: 1px solid var(--line); vertical-align: top; }
+tr:last-child td { border-bottom: 0; }
+th { font: 600 0.75rem var(--font-mono); text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+td:first-child { font-weight: 600; white-space: nowrap; }
+.yes { color: var(--felt); font-weight: 600; } .no { color: var(--risk); font-weight: 600; }
+ol.steps { margin: 0; padding-left: 1.3em; display: flex; flex-direction: column; gap: 10px; max-width: 65ch; }
+ol.steps li::marker { font-family: var(--font-display); font-weight: 700; color: var(--felt); }
+.rule { border-left: 3px solid var(--felt); padding: 4px 0 4px 14px; font-weight: 500; }
+footer { color: var(--muted); font-size: 0.88rem; border-top: 1px solid var(--line); padding-top: 18px; display: flex; flex-wrap: wrap; gap: 6px 18px; }
+</style>
+</head>
+<body>
+<main>
+  <header style="display:flex;flex-direction:column;gap:12px">
+    <div class="eyebrow">Shulchan 2.0 · app architecture</div>
+    <h1>One set of rules, any number of screens</h1>
+    <p class="lede">How every game in the app is split, so the 2D screens of today and a 3D table later draw the same game, and neither can change how it plays.</p>
+  </header>
+
+  <section>
+    <div class="eyebrow">Before the split</div>
+    <h2>The server was right, but the app kept copies</h2>
+    <p>Each engine service already decided every roll, move and score. But the app also held hand-copied rules (allowed moves, box scores, valid sets) inside the game folders, wired straight into the screens. Nothing checked those copies against the engine.</p>
+    <div class="fig">
+      <svg viewBox="0 0 720 260" role="img" aria-label="Before: the app's screens held copied rules; the engine held the real ones">
+        <defs>
+          <marker id="m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="head" d="M0,0L10,5L0,10z"/></marker>
+          <marker id="mr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="head-r" d="M0,0L10,5L0,10z"/></marker>
+        </defs>
+        <rect class="zone" x="10" y="14" width="300" height="232" rx="8"/>
+        <text class="tz" x="24" y="34">APP (PHONE / WEB)</text>
+        <rect class="zone" x="400" y="14" width="310" height="232" rx="8"/>
+        <text class="tz" x="414" y="34">SERVER</text>
+
+        <rect class="box-ui" x="30" y="50" width="260" height="180" rx="8"/>
+        <text class="t" x="46" y="74">&lt;Game&gt;Screen.tsx</text>
+        <text class="ts" x="46" y="92">drawing, gestures, animation,</text>
+        <text class="ts" x="46" y="108">server state, previews… all mixed</text>
+        <rect class="box-risk" x="46" y="124" width="228" height="90" rx="6"/>
+        <text class="tr" x="60" y="146">copied rules</text>
+        <text class="ts" x="60" y="164">backgammon/rules.ts</text>
+        <text class="ts" x="60" y="180">dice/scoring.ts</text>
+        <text class="ts" x="60" y="196">tiles/rules.ts</text>
+
+        <rect class="box" x="420" y="50" width="270" height="64" rx="8"/>
+        <text class="t" x="436" y="76">table service</text>
+        <text class="ts" x="436" y="96">seats, sockets, Postgres</text>
+        <rect class="box-rules" x="420" y="150" width="270" height="80" rx="8"/>
+        <text class="t" x="436" y="176">&lt;game&gt;-engine</text>
+        <text class="tb" x="436" y="196">rules.ts (the real one)</text>
+        <text class="ts" x="436" y="214">rolls, checks, scores</text>
+
+        <path class="ar" d="M290 80 H418" marker-end="url(#m)"/>
+        <text class="ts" x="300" y="72">action</text>
+        <path class="ar" d="M418 100 H290" marker-end="url(#m)"/>
+        <text class="ts" x="300" y="116">snapshot</text>
+        <path class="ar" d="M555 114 V148" marker-end="url(#m)"/>
+        <path class="ar-r" d="M418 190 H276" marker-end="url(#mr)"/>
+        <text class="tr" x="300" y="182">copied by hand</text>
+        <text class="tr" x="300" y="208">could drift</text>
+      </svg>
+    </div>
+  </section>
+
+  <section>
+    <div class="eyebrow">Now</div>
+    <h2>Three layers in the app, one rules file for app and engine</h2>
+    <p>Every game folder is <code>games/&lt;game&gt;/{index.ts, model/, screens/}</code>. The rules live once, in the engine's folder, and the app imports that same file as <code>@rules/&lt;game&gt;</code>.</p>
+    <div class="fig">
+      <svg viewBox="0 0 720 440" role="img" aria-label="Now: screens on top, the model hook in the middle, one rules file imported by both the model and the engine">
+        <defs>
+          <marker id="m2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="head" d="M0,0L10,5L0,10z"/></marker>
+          <marker id="mf" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="head-f" d="M0,0L10,5L0,10z"/></marker>
+          <marker id="mb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="head-b" d="M0,0L10,5L0,10z"/></marker>
+        </defs>
+        <rect class="zone" x="10" y="14" width="400" height="412" rx="8"/>
+        <text class="tz" x="24" y="34">APP · games/&lt;game&gt;/</text>
+        <rect class="zone" x="470" y="14" width="240" height="412" rx="8"/>
+        <text class="tz" x="484" y="34">SERVER</text>
+
+        <!-- layer 1: screens -->
+        <text class="tz" x="30" y="60">1 · SCREENS — DRAW ONLY</text>
+        <rect class="box-ui" x="30" y="68" width="170" height="76" rx="8"/>
+        <text class="t" x="46" y="92">2D screens</text>
+        <text class="tm" x="46" y="112">screens/*.tsx</text>
+        <text class="ts" x="46" y="130">React Native, today</text>
+        <rect class="box-ui-later" x="220" y="68" width="170" height="76" rx="8"/>
+        <text class="t" x="236" y="92">3D table</text>
+        <text class="tm" x="236" y="112">screens/*3D*.tsx</text>
+        <text class="ts" x="236" y="130">later, same model</text>
+
+        <!-- arrows screens <-> model -->
+        <path class="ar-f" d="M70 146 V198" marker-end="url(#mf)"/>
+        <text class="tf" x="78" y="176">dispatch(intent) ↓</text>
+        <path class="ar-f" d="M350 198 V146" marker-end="url(#mf)"/>
+        <text class="tf" x="342" y="176" text-anchor="end">view, onChange ↑</text>
+
+        <!-- layer 2: model -->
+        <rect class="box" x="30" y="200" width="360" height="104" rx="8"/>
+        <text class="tz" x="46" y="222">2 · MODEL — NO DRAWING</text>
+        <text class="tm" x="46" y="244">model/use&lt;Game&gt;.ts</text>
+        <text class="ts" x="46" y="264">holds the server's state, takes intents through one</text>
+        <text class="ts" x="46" y="280">dispatch, runs the rules for hints and the instant</text>
+        <text class="ts" x="46" y="296">preview, reports what changed through onChange</text>
+
+        <!-- layer 3: rules -->
+        <path class="ar-b" d="M210 306 V350" marker-end="url(#mb)"/>
+        <text class="tb" x="218" y="332">imports @rules/&lt;game&gt;</text>
+        <rect class="box-rules" x="30" y="352" width="360" height="62" rx="8"/>
+        <text class="tz" x="46" y="372">3 · RULES — THE ONE COPY</text>
+        <text class="tm" x="46" y="392">&lt;game&gt;-engine/src/rules.ts</text>
+        <text class="ts" x="46" y="408">pure: imports nothing, rolls no dice of its own</text>
+
+        <!-- server -->
+        <rect class="box" x="490" y="68" width="200" height="76" rx="8"/>
+        <text class="t" x="506" y="94">table service</text>
+        <text class="ts" x="506" y="114">seats, sockets, storage</text>
+        <rect class="box" x="490" y="200" width="200" height="104" rx="8"/>
+        <text class="t" x="506" y="226">&lt;game&gt;-engine</text>
+        <text class="ts" x="506" y="246">passes real dice and shuffles</text>
+        <text class="ts" x="506" y="262">into the rules, checks every</text>
+        <text class="ts" x="506" y="278">move, has the last word</text>
+
+        <path class="ar" d="M390 228 C 440 228, 440 106, 488 106" marker-end="url(#m2)"/>
+        <text class="ts" x="428" y="204">socket</text>
+        <path class="ar" d="M590 146 V198" marker-end="url(#m2)"/>
+        <path class="ar-b" d="M590 306 V383 H392" marker-end="url(#mb)"/>
+        <text class="tb" x="440" y="376">imports ./rules.js</text>
+        <text class="tb" x="440" y="400">the same file</text>
+      </svg>
+    </div>
+    <div class="legend">
+      <span><i class="sw" style="background:var(--felt-soft);border-color:var(--felt)"></i>Swappable: only draws</span>
+      <span><i class="sw" style="background:var(--panel);border-color:var(--line)"></i>Logic, no drawing</span>
+      <span><i class="sw" style="background:var(--brass-soft);border-color:var(--brass)"></i>One copy of the rules</span>
+    </div>
+    <p class="rule">A screen reads the model and sends intents. It may never import the rules or talk to the server.</p>
+    <p class="caption">Why the rules sit in the engine folder: Railway builds each engine from its own folder, so an engine cannot read a package beside it. The app can read outside its folder: <code>tsconfig.json</code> maps <code>@rules/&lt;game&gt;</code> to the file and <code>metro.config.js</code> watches it.</p>
+  </section>
+
+  <section>
+    <div class="eyebrow">One move, start to finish</div>
+    <h2>What happens when a player moves a checker</h2>
+    <div class="fig">
+      <svg viewBox="0 0 720 262" role="img" aria-label="Sequence of one backgammon move from tap to redraw">
+        <defs>
+          <marker id="m3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="head" d="M0,0L10,5L0,10z"/></marker>
+        </defs>
+        <text class="t" x="70" y="24" text-anchor="middle">Screen (2D or 3D)</text>
+        <text class="t" x="290" y="24" text-anchor="middle">useBackgammon</text>
+        <text class="t" x="530" y="24" text-anchor="middle">Table + engine</text>
+        <path class="zone" d="M70 34 V252 M290 34 V252 M530 34 V252"/>
+
+        <path class="ar" d="M72 56 H286" marker-end="url(#m3)"/>
+        <text class="ts" x="82" y="50">dispatch: move from 13, die 5</text>
+
+        <rect class="box-rules" x="296" y="64" width="200" height="26" rx="4"/>
+        <text class="ts" x="306" y="81">rules: legal → preview board</text>
+
+        <path class="ar" d="M286 108 H74" marker-end="url(#m3)"/>
+        <text class="ts" x="96" y="102">checker lands at once</text>
+
+        <path class="ar" d="M294 132 H526" marker-end="url(#m3)"/>
+        <text class="ts" x="320" y="126">send move</text>
+
+        <rect class="box-rules" x="536" y="140" width="170" height="26" rx="4"/>
+        <text class="ts" x="546" y="157">same rules check it</text>
+
+        <path class="ar" d="M526 180 H294" marker-end="url(#m3)"/>
+        <text class="ts" x="320" y="174">new board replaces the preview</text>
+
+        <path class="ar" d="M286 206 H74" marker-end="url(#m3)"/>
+        <text class="ts" x="96" y="200">redraw from the board</text>
+
+        <path class="ar" d="M286 238 H74" marker-end="url(#m3)"/>
+        <text class="ts" x="96" y="232">onChange: slide one checker, click</text>
+      </svg>
+    </div>
+    <p class="caption">The preview and the check run the same file, so they can only disagree if the board changed on the server in the meantime, and then the server's board wins.</p>
+  </section>
+
+  <section>
+    <div class="eyebrow">Who owns what</div>
+    <h2>Each layer has one job</h2>
+    <div class="tablewrap">
+      <table>
+        <thead><tr><th>Layer</th><th>Where</th><th>Owns</th><th>Knows the rules?</th><th>For 3D</th></tr></thead>
+        <tbody>
+          <tr><td>Screens</td><td><code>screens/</code></td><td>Pixels, gestures, animation, sound</td><td class="no">No</td><td class="yes">Add a new one</td></tr>
+          <tr><td>Model</td><td><code>model/</code></td><td>Server state, intents, hints, preview, errors, change reports</td><td class="yes">Imports them</td><td>Kept as is</td></tr>
+          <tr><td>Rules</td><td><code>&lt;game&gt;-engine/src/rules.ts</code></td><td>Legal moves, playing a move, scoring, who acts next</td><td class="yes">It is the rules</td><td>Kept as is</td></tr>
+          <tr><td>Engine</td><td><code>&lt;game&gt;-engine/src/index.ts</code></td><td>Real dice and shuffles, the final word</td><td class="yes">Imports them</td><td>Not touched</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section>
+    <div class="eyebrow">Every game</div>
+    <h2>All four games follow it</h2>
+    <div class="tablewrap">
+      <table>
+        <thead><tr><th>Game</th><th>Shared rules</th><th>Model hook</th><th>What a screen gets</th></tr></thead>
+        <tbody>
+          <tr><td>Backgammon</td><td><code>@rules/backgammon</code></td><td><code>useBackgammon</code></td><td>Board, legal moves, selection, an instant preview of a move</td></tr>
+          <tr><td>Dice</td><td><code>@rules/dice</code></td><td><code>useDice</code></td><td>Kept dice, the picked box and its points, the ranking; <code>model/card.ts</code> reads a scorecard</td></tr>
+          <tr><td>Tiles</td><td><code>@rules/tiles</code></td><td><code>useTiles</code></td><td>Sets and rack, whether the arrangement is a legal play (the engine's own <code>checkDraft</code>); <code>model/rack.ts</code> sorts the rack</td></tr>
+          <tr><td>Poker</td><td>none</td><td><code>usePoker</code></td><td>The hand, whose turn and time left, legal actions and bet range sent by the engine, winners, rebuys</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="caption">Poker has no shared rules file: its engine runs a poker library and sends each player's legal actions and bet range. The layers test lists it in <code>NO_SHARED_RULES</code> with that reason.</p>
+  </section>
+
+  <section>
+    <div class="eyebrow">Keeping it this way</div>
+    <h2>The guards</h2>
+    <p><code>src/games/layers.test.ts</code> runs in CI and fails the build; ESLint shows the same import rules in the editor.</p>
+    <ol class="steps">
+      <li>Every game folder has <code>index.ts</code>, <code>model/</code> and <code>screens/</code>, and nothing else at its top.</li>
+      <li>Screens do not import the rules or the server connection. The model draws nothing and has no <code>.tsx</code> files.</li>
+      <li>Only a game's own <code>model/</code> imports <code>@rules/&lt;game&gt;</code>.</li>
+      <li>Every game has a <code>@rules/&lt;game&gt;</code> path whose engine imports the same file, or is listed in <code>NO_SHARED_RULES</code> with a reason.</li>
+      <li>A rules file imports nothing and uses no <code>Math.random</code>, clock or <code>process</code>.</li>
+      <li>No file in a game defines a function named like a rule, which is how a copied rule would look.</li>
+    </ol>
+  </section>
+
+  <section>
+    <div class="eyebrow">A design choice</div>
+    <h2>One dispatch per game, not an event bus</h2>
+    <p>Every action a player takes goes through the game's typed <code>dispatch(intent)</code>, so the compiler knows every intent and its fields, and one place decides what is allowed. What changed comes back through <code>onChange</code>, and the screen turns that into sounds and animation. A shared event bus would hide who handles an action; it fits only side effects such as sounds and analytics, if those ever need more listeners.</p>
+  </section>
+
+  <section>
+    <div class="eyebrow">Next</div>
+    <h2>Adding a 3D table</h2>
+    <ol class="steps">
+      <li>Put the new screen beside the old one, for example <code>screens/Backgammon3DScreen.tsx</code>.</li>
+      <li>Call the same hook: <code>const m = useBackgammon(onChange)</code>, and draw from what it returns.</li>
+      <li>Send every action through <code>m.dispatch(...)</code>; play sounds and animations from <code>onChange</code>.</li>
+      <li>If the screen needs something the model does not give, add it to the model, never to the screen.</li>
+      <li>Choose the screen in <code>index.ts</code> behind a setting, and run both until the 3D one matches.</li>
+    </ol>
+  </section>
+
+  <footer>
+    <span>More in this folder:</span>
+    <a href="./README.md">README.md</a>
+    <a href="./adding-a-game.md">adding-a-game.md</a>
+    <a href="./adding-a-renderer.md">adding-a-renderer.md</a>
+  </footer>
+</main>
+</body>
+</html>

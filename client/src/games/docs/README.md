@@ -5,6 +5,7 @@ table, say) without changing how it plays. This folder explains the split. The r
 only advice: `src/games/layers.test.ts` checks them in CI and fails the build, and ESLint flags the
 same imports in the editor.
 
+- [Diagrams of the split](./separation.html) (open it in a browser)
 - [Adding a game](./adding-a-game.md)
 - [Adding a renderer (3D)](./adding-a-renderer.md)
 
