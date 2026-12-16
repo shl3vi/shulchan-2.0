@@ -187,7 +187,7 @@ export function BackgammonScreen({ credentials }: { credentials: Credentials }) 
         <View style={[styles.menu, { top: insets.top + 8 }]}>
           <TableMenu
             items={[
-              { label: t("shareTable"), icon: "share", onPress: share },
+              { label: t("inviteFriend"), icon: "invite", onPress: share },
               { label: t("tableInfo"), icon: "info", onPress: () => setInfo(true) },
               { label: t("rules"), icon: "stats", onPress: () => setRules(true) },
               { label: t("winLog"), icon: "stats", onPress: () => setLogOpen(true) },
@@ -242,7 +242,7 @@ export function BackgammonScreen({ credentials }: { credentials: Credentials }) 
               <CopyField label={t("tableId")} value={gameId} />
               {password ? <CopyField label={t("password")} value={password} /> : null}
               <Pressable style={styles.cancel} onPress={share}>
-                <Text style={styles.cancelText}>{t("shareTable")}</Text>
+                <Text style={styles.cancelText}>{t("inviteFriend")}</Text>
               </Pressable>
             </Pressable>
           </Pressable>

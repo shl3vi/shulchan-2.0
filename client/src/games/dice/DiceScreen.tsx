@@ -440,7 +440,7 @@ function DiceTable({
               {state.players.length < 2 ? (
                 <Pressable style={styles.invite} onPress={share}>
                   <Ionicons name="person-add" size={18} color="#c8ceff" />
-                  <Text style={styles.inviteText}>{t("dcInvite")}</Text>
+                  <Text style={styles.inviteText}>{t("inviteFriend")}</Text>
                 </Pressable>
               ) : null}
             </View>
@@ -465,7 +465,7 @@ function DiceTable({
         <View style={[styles.menu, { top: insets.top + 8 }]}>
           <TableMenu
             items={[
-              { label: t("shareTable"), icon: "share", onPress: share },
+              { label: t("inviteFriend"), icon: "invite", onPress: share },
               { label: t("tableInfo"), icon: "info", onPress: () => setMenuSheet("info") },
               { label: t("rules"), icon: "stats", onPress: () => setMenuSheet("rules") },
               { label: t("winLog"), icon: "stats", onPress: () => setMenuSheet("log") },
@@ -489,7 +489,7 @@ function DiceTable({
                   <CopyField label={t("tableId")} value={credentials.gameId} />
                   {state.password ? <CopyField label={t("password")} value={state.password} /> : null}
                   <Pressable style={styles.cancel} onPress={share}>
-                    <Text style={styles.cancelText}>{t("shareTable")}</Text>
+                    <Text style={styles.cancelText}>{t("inviteFriend")}</Text>
                   </Pressable>
                 </>
               ) : menuSheet === "rules" ? (

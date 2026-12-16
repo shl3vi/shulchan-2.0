@@ -320,7 +320,7 @@ export function PokerScreen({ credentials }: { credentials: Credentials }) {
                 </Text>
               ) : null}
               <Pressable style={styles.cancel} onPress={share}>
-                <Text style={styles.cancelText}>{t("shareTable")}</Text>
+                <Text style={styles.cancelText}>{t("inviteFriend")}</Text>
               </Pressable>
             </Pressable>
           </Pressable>
@@ -364,7 +364,7 @@ export function PokerScreen({ credentials }: { credentials: Credentials }) {
         <View style={[styles.menu, { top: insets.top + 8 }]}>
           <TableMenu
             items={[
-              { label: t("shareTable"), icon: "share" as const, onPress: share },
+              { label: t("inviteFriend"), icon: "invite" as const, onPress: share },
               { label: t("tableInfo"), icon: "info", onPress: () => setInfo(true) },
               { label: t("statistics"), icon: "stats", onPress: () => setSheet("stats") },
               ...(mayRebuy(game, you?.id)

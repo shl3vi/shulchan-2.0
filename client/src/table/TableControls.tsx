@@ -90,11 +90,11 @@ export function TalkButton({ on, left, onTalk }: { on: boolean; left?: boolean; 
   );
 }
 
-type MenuIcon = "info" | "share" | "leave" | "stats" | "admin" | "buy" | "restart" | "pause";
+type MenuIcon = "info" | "invite" | "leave" | "stats" | "admin" | "buy" | "restart" | "pause";
 
 function MenuGlyph({ kind }: { kind?: MenuIcon }) {
   if (kind === "info") return <Ionicons name="information-circle-outline" size={18} color="#c8ceff" />;
-  if (kind === "share") return <Ionicons name="share-outline" size={18} color="#c8ceff" />;
+  if (kind === "invite") return <Ionicons name="person-add-outline" size={18} color="#c8ceff" />;
   if (kind === "leave") return <Ionicons name="warning" size={18} color="#f87171" />;
   if (kind === "admin") return <Ionicons name="shield-checkmark-outline" size={18} color="#c8ceff" />;
   if (kind === "buy") return <Ionicons name="add-circle-outline" size={18} color="#c8ceff" />;

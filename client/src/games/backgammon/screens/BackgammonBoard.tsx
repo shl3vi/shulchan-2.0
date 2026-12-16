@@ -5,6 +5,7 @@ import Svg, { Defs, LinearGradient, Polygon, Stop } from "react-native-svg";
 import { stepDice } from "@/games/backgammon/screens/diceSound";
 import { checkers, seenMove, type Color, type Game, type Move } from "@/games/backgammon/model/board";
 import { t, type MessageKey } from "@/i18n";
+import { InviteButton } from "@/table/InviteButton";
 
 const STATUS: Record<string, MessageKey> = {
   roll: "bgMsgRoll",
@@ -696,9 +697,7 @@ export function BackgammonBoard({
       </View>
       {bare ? (
         <View style={styles.invite}>
-          <Pressable style={styles.share} onPress={onShare}>
-            <Text style={styles.shareText}>{t("shareTable")}</Text>
-          </Pressable>
+          <InviteButton onPress={onShare} />
           <Text style={styles.caption}>{t("bgWaiting")}</Text>
         </View>
       ) : null}
@@ -905,15 +904,6 @@ const styles = StyleSheet.create({
   },
   trayCount: { color: "#fafaf9", fontSize: 11, fontWeight: "800" },
   invite: { alignItems: "center", justifyContent: "center", gap: 8, paddingVertical: 6 },
-  share: {
-    backgroundColor: "#f6d36b",
-    backgroundImage: "linear-gradient(180deg, #f8e3ae 0%, #e8c070 100%)",
-    borderRadius: 16,
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-    boxShadow: "0 2px 5px rgba(0,0,0,0.45), inset 0 1px 0 rgba(255,255,255,0.55)",
-  },
-  shareText: { color: "#1c1917", fontWeight: "900" },
   hitRail: {
     minHeight: 36,
     flexDirection: "row",
