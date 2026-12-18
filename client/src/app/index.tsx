@@ -69,12 +69,6 @@ function AppHome() {
   const currentLocale = useSyncExternalStore(subscribeLocale, locale, locale);
   const nameInput = useRef<TextInputInstance>(null);
 
-  // Seated, the home screen is just "back to table" and "leave": snap back to
-  // the top (the create/join forms are hidden while seated).
-  useEffect(() => {
-    if (!seated) return;
-    scroll.current?.scrollTo({ y: 0, animated: false });
-  }, [seated]);
 
   function normalizeCode(code: string) {
     const trimmed = code.trim();
@@ -327,16 +321,8 @@ function AppHome() {
       ) : null}
       {mode === "ok" ? null : <UpdateNotice mode={mode} />}
       </View>
-      <ScrollView
-        ref={scroll}
-        style={styles.scroll}
-        contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 28 + keyboard }]}
-        keyboardShouldPersistTaps="handled"
-        showsVerticalScrollIndicator={false}
-        scrollEnabled={!seated}
-        bounces={false}
-        overScrollMode="never"
-      >
+      {/* The buttons stay put too. Only the panel a button opens scrolls, between it and what comes after. */}
+      <View style={[styles.body, { paddingBottom: insets.bottom + 28 + keyboard }]}>
       {mode === "force" ? null : seated ? (
         <Pressable
           style={({ pressed }) => [styles.return, pressed && styles.buttonPressed]}
@@ -396,7 +382,16 @@ function AppHome() {
         />
       </Pressable>
       )}
-      {mode !== "force" && !seated && creating && !host ? (
+      {mode !== "force" && !seated && creating ? (
+        <ScrollView
+          ref={scroll}
+          style={styles.panel}
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
+          bounces={false}
+          overScrollMode="never"
+        >
+      {!host ? (
         <View style={styles.signIn}>
           <Text style={[styles.signInHint, { textAlign: align }]}>{t("signInToCreate")}</Text>
           <View style={styles.signInChoices}>
@@ -425,7 +420,7 @@ function AppHome() {
           {error ? <Text style={styles.error}>{error}</Text> : null}
         </View>
       ) : null}
-      {mode !== "force" && !seated && creating && host && kind == null ? (
+      {host && kind == null ? (
         <View style={[styles.kindGrid, isRtl() && styles.kindGridRtl]}>
           {gameList().map(([gameKind, game]) => (
             <Pressable key={gameKind} style={styles.kindCard} onPress={() => setKind(gameKind)}>
@@ -437,7 +432,7 @@ function AppHome() {
           ))}
         </View>
       ) : null}
-      {mode !== "force" && !seated && creating && host && kind != null ? (
+      {host && kind != null ? (
         <View style={[styles.felt, seated && styles.feltOff]}>
           <Text style={[styles.label, { textAlign: align }]}>{t("yourName")}</Text>
           <TextInput
@@ -466,6 +461,8 @@ function AppHome() {
           </Pressable>
           {error ? <Text style={styles.error}>{error}</Text> : null}
         </View>
+      ) : null}
+        </ScrollView>
       ) : null}
       {mode !== "force" && !seated && error && !creating ? <Text style={styles.error}>{error}</Text> : null}
       {mode === "force" || seated ? null : (
@@ -496,6 +493,14 @@ function AppHome() {
         </Pressable>
       )}
       {mode !== "force" && joining && !seated ? (
+        <ScrollView
+          ref={scroll}
+          style={styles.panel}
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
+          bounces={false}
+          overScrollMode="never"
+        >
         <View style={styles.felt}>
           <Text style={[styles.label, { textAlign: align }]}>{t("tableId")}</Text>
           <TextInput
@@ -535,8 +540,9 @@ function AppHome() {
           </Pressable>
           {joinError ? <Text style={styles.error}>{joinError}</Text> : null}
         </View>
+        </ScrollView>
       ) : null}
-      </ScrollView>
+      </View>
       <ConfirmDialog
         visible={confirmLeave}
         title={t("leaveTable")}
@@ -678,8 +684,9 @@ function AboutRows({ align }: { align: "left" | "right" }) {
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: "#090b16" },
   header: { paddingHorizontal: 22 },
-  scroll: { flex: 1 },
-  content: { paddingHorizontal: 22 },
+  body: { flex: 1, paddingHorizontal: 22 },
+  /** As tall as what it holds, and shorter when the screen (or the keyboard) leaves less room. */
+  panel: { flexGrow: 0, flexShrink: 1 },
   backdrop: { position: "absolute", top: 0, right: 0, bottom: 0, left: 0, overflow: "hidden" },
   glowTop: {
     position: "absolute",
