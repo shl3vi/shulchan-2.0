@@ -898,6 +898,19 @@ html.i18n-pending body { visibility: hidden; }
 .game-card.backgammon li::before { content: "●"; font-size: 0.7em; }
 .game-card.dice li::before { content: "■"; font-size: 0.7em; }
 .game-card.tiles li::before { content: "▮"; font-size: 0.8em; }
+.game-card .game-rules {
+  position: relative;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 2.75rem;
+  margin-top: 1rem;
+  font-weight: 700;
+  color: var(--link);
+}
+.game-card .game-rules::after { content: "→"; }
+html[dir="rtl"] .game-card .game-rules::after { content: "←"; }
 
 .game-card .phone {
   --w: clamp(190px, 19vw, 236px);

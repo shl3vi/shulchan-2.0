@@ -9,6 +9,8 @@
     "nav.main": "Main",
     "nav.how": "How it works",
     "nav.games": "Games",
+    "nav.rules": "Rules",
+    "nav.breadcrumb": "Breadcrumb",
     "nav.features": "Features",
     "nav.support": "Support",
     "nav.get": "Get the app",
@@ -20,6 +22,8 @@
     "footer.product": "Product",
     "footer.how": "How it works",
     "footer.games": "The four games",
+    "footer.gameRules": "Game rules",
+    "games.rulesLink": "How to play",
     "footer.features": "Features",
     "footer.get": "Get the app",
     "footer.help": "Help",
@@ -291,6 +295,8 @@
     "nav.main": "ראשי",
     "nav.how": "איך זה עובד",
     "nav.games": "משחקים",
+    "nav.rules": "חוקים",
+    "nav.breadcrumb": "נתיב ניווט",
     "nav.features": "יכולות",
     "nav.support": "תמיכה",
     "nav.get": "להורדה",
@@ -302,6 +308,8 @@
     "footer.product": "מוצר",
     "footer.how": "איך זה עובד",
     "footer.games": "ארבעת המשחקים",
+    "footer.gameRules": "חוקי המשחקים",
+    "games.rulesLink": "איך משחקים",
     "footer.features": "יכולות",
     "footer.get": "להורדה",
     "footer.help": "עזרה",
@@ -573,6 +581,8 @@
     "nav.main": "Principal",
     "nav.how": "Cómo funciona",
     "nav.games": "Juegos",
+    "nav.rules": "Reglas",
+    "nav.breadcrumb": "Ruta de navegación",
     "nav.features": "Funciones",
     "nav.support": "Soporte",
     "nav.get": "Descargar",
@@ -584,6 +594,8 @@
     "footer.product": "Producto",
     "footer.how": "Cómo funciona",
     "footer.games": "Los cuatro juegos",
+    "footer.gameRules": "Reglas de los juegos",
+    "games.rulesLink": "Cómo se juega",
     "footer.features": "Funciones",
     "footer.get": "Descargar",
     "footer.help": "Ayuda",
@@ -855,6 +867,8 @@
     "nav.main": "Основное",
     "nav.how": "Как это работает",
     "nav.games": "Игры",
+    "nav.rules": "Правила",
+    "nav.breadcrumb": "Навигационная цепочка",
     "nav.features": "Возможности",
     "nav.support": "Поддержка",
     "nav.get": "Скачать",
@@ -866,6 +880,8 @@
     "footer.product": "Продукт",
     "footer.how": "Как это работает",
     "footer.games": "Все четыре игры",
+    "footer.gameRules": "Правила игр",
+    "games.rulesLink": "Как играть",
     "footer.features": "Возможности",
     "footer.get": "Скачать",
     "footer.help": "Помощь",
@@ -1137,6 +1153,8 @@
     "nav.main": "الرئيسية",
     "nav.how": "كيف يعمل",
     "nav.games": "الألعاب",
+    "nav.rules": "القواعد",
+    "nav.breadcrumb": "مسار التنقل",
     "nav.features": "المزايا",
     "nav.support": "الدعم",
     "nav.get": "تحميل",
@@ -1148,6 +1166,8 @@
     "footer.product": "المنتج",
     "footer.how": "كيف يعمل",
     "footer.games": "الألعاب الأربع",
+    "footer.gameRules": "قواعد الألعاب",
+    "games.rulesLink": "كيف تلعب",
     "footer.features": "المزايا",
     "footer.get": "تحميل",
     "footer.help": "مساعدة",
@@ -1457,6 +1477,9 @@
     }
     for (const el of document.querySelectorAll("meta[data-i18n-content]")) {
       el.setAttribute("content", t(el.getAttribute("data-i18n-content")));
+    }
+    for (const el of document.querySelectorAll("a[data-rules-href]")) {
+      el.setAttribute("href", `${current === "en" ? "" : `/${current}`}${el.getAttribute("data-rules-href")}`);
     }
     const code = document.querySelector("[data-lang-current]");
     if (code) code.textContent = current.toUpperCase();

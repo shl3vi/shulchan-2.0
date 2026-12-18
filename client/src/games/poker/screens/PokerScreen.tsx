@@ -21,6 +21,7 @@ import { CameraButton, TableMenu, TalkButton } from "@/table/TableControls";
 import { CopyField, ErrorBanner, HomeButton, shareTable, TableFooter, tableError, VideoNotice } from "@/table/TableParts";
 import { tableStyles } from "@/table/tableStyles";
 import { useBlockedVideo } from "@/table/useBlockedVideo";
+import { openRules } from "@/table/openRules";
 
 /** Poker's own refusals, by the server's code, then the ones every table shares. */
 function pokerError(message: string, code: string | null, range?: { min: number; max: number } | null) {
@@ -335,6 +336,7 @@ export function PokerScreen({ credentials }: { credentials: Credentials }) {
               { label: t("inviteFriend"), icon: "invite" as const, onPress: share },
               { label: t("tableInfo"), icon: "info", onPress: () => setInfo(true) },
               { label: t("statistics"), icon: "stats", onPress: () => setSheet("stats") },
+              { label: t("rules"), icon: "rules", onPress: () => openRules("poker") },
               ...(m.mayRebuy
                 ? [{
                     label: t("buyMore"),

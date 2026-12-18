@@ -22,6 +22,7 @@ import { SeatStrip, stripSize, type StripSeat } from "@/table/SeatStrip";
 import { tableStyles } from "@/table/tableStyles";
 import { useBlockedVideo } from "@/table/useBlockedVideo";
 import { ConfirmDialog } from "@/ui/ConfirmDialog";
+import { openRules } from "@/table/openRules";
 
 type VideoTrackLike = Parameters<typeof SeatVideo>[0]["track"];
 
@@ -84,7 +85,7 @@ export function TilesScreen({ credentials }: { credentials: Credentials }) {
   const [sortMode, setSortMode] = useState<"runs" | "groups">("runs");
   const [fresh, setFresh] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
-  const [menuSheet, setMenuSheet] = useState<"info" | "rules" | "log" | null>(null);
+  const [menuSheet, setMenuSheet] = useState<"info" | "log" | null>(null);
   const [seatSheet, setSeatSheet] = useState<PublicPlayer | null>(null);
   const [confirmRestart, setConfirmRestart] = useState(false);
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -414,7 +415,7 @@ export function TilesScreen({ credentials }: { credentials: Credentials }) {
             items={[
               { label: t("inviteFriend"), icon: "invite", onPress: share },
               { label: t("tableInfo"), icon: "info", onPress: () => setMenuSheet("info") },
-              { label: t("rules"), icon: "stats", onPress: () => setMenuSheet("rules") },
+              { label: t("rules"), icon: "rules", onPress: () => openRules("rummy-tiles") },
               { label: t("winLog"), icon: "stats", onPress: () => setMenuSheet("log") },
               ...(isAdmin
                 ? [
@@ -437,14 +438,6 @@ export function TilesScreen({ credentials }: { credentials: Credentials }) {
                   {m.table.password ? <CopyField label={t("password")} value={m.table.password} /> : null}
                   <Pressable style={styles.cancel} onPress={share}>
                     <Text style={styles.cancelText}>{t("inviteFriend")}</Text>
-                  </Pressable>
-                </>
-              ) : menuSheet === "rules" ? (
-                <>
-                  <Text style={styles.sheetTitle}>{t("rules")}</Text>
-                  <Text style={styles.statsLine}>{t("tlRules")}</Text>
-                  <Pressable style={styles.cancel} onPress={() => setMenuSheet(null)}>
-                    <Text style={styles.cancelText}>{t("cancel")}</Text>
                   </Pressable>
                 </>
               ) : (

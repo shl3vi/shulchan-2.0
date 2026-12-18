@@ -22,6 +22,7 @@ import { setNameExtras } from "./name.js";
 import { allNameTerms, publicConfigFor, regionOf } from "./publicConfig.js";
 import { catchUpServer, downGames, enginesDown, startAliveNotes } from "./outage.js";
 import { connectRedis, flushTables, redis, startExpiry, stopStore, subscriber, whenExpiring } from "./store.js";
+import { rulesRouter } from "./rules/routes.js";
 
 try {
   engineToken();
@@ -106,6 +107,7 @@ function page(file: string) {
     res.sendFile(join(publicDir, file));
   };
 }
+app.use(rulesRouter(publicDir));
 app.get("/", page("index.html"));
 app.get("/privacy", page("privacy.html"));
 app.get("/terms", page("terms.html"));

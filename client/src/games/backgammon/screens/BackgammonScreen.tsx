@@ -21,6 +21,7 @@ import { CopyField, ErrorBanner, HomeButton, PlayerCircle, shareTable, TableFoot
 import { tableStyles } from "@/table/tableStyles";
 import { useBlockedVideo } from "@/table/useBlockedVideo";
 import { ConfirmDialog } from "@/ui/ConfirmDialog";
+import { openRules } from "@/table/openRules";
 
 /**
  * True when the stage is too short for the dice cup, its "Tap to roll" line and the camera and mic buttons to
@@ -40,7 +41,6 @@ export function BackgammonScreen({ credentials }: { credentials: Credentials }) 
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const [info, setInfo] = useState(false);
-  const [rules, setRules] = useState(false);
   const [logOpen, setLogOpen] = useState(false);
   const [confirmRestart, setConfirmRestart] = useState(false);
   const [seat, setSeat] = useState(false);
@@ -189,7 +189,7 @@ export function BackgammonScreen({ credentials }: { credentials: Credentials }) 
             items={[
               { label: t("inviteFriend"), icon: "invite", onPress: share },
               { label: t("tableInfo"), icon: "info", onPress: () => setInfo(true) },
-              { label: t("rules"), icon: "stats", onPress: () => setRules(true) },
+              { label: t("rules"), icon: "rules", onPress: () => openRules("backgammon") },
               { label: t("winLog"), icon: "stats", onPress: () => setLogOpen(true) },
               ...(isAdmin
                 ? [
@@ -219,17 +219,6 @@ export function BackgammonScreen({ credentials }: { credentials: Credentials }) 
                 );
               })}
               <Pressable style={styles.cancel} onPress={() => setLogOpen(false)}>
-                <Text style={styles.cancelText}>{t("cancel")}</Text>
-              </Pressable>
-            </Pressable>
-          </Pressable>
-        </Modal>
-        <Modal visible={rules} transparent animationType="fade" onRequestClose={() => setRules(false)}>
-          <Pressable style={styles.sheetBackdrop} onPress={() => setRules(false)}>
-            <Pressable style={styles.sheet} onPress={() => {}}>
-              <Text style={styles.sheetTitle}>{t("rules")}</Text>
-              <Text style={styles.statsLine}>{t("bgRules")}</Text>
-              <Pressable style={styles.cancel} onPress={() => setRules(false)}>
                 <Text style={styles.cancelText}>{t("cancel")}</Text>
               </Pressable>
             </Pressable>
