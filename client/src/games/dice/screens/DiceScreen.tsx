@@ -12,14 +12,14 @@ import type { Credentials, PublicPlayer } from "@/game/types";
 import { isFiveKind, ROLLS_PER_TURN, totalOf, type Category, type DicePlayer } from "@/games/dice/model/card";
 import { DICE_ERRORS } from "@/games/dice/model/errors";
 import { useDice, type DiceChange } from "@/games/dice/model/useDice";
-import { DieFace, TrayDie } from "@/games/dice/screens/Die";
+import { DieFace, TAG_BELOW, TrayDie } from "@/games/dice/screens/Die";
 import { Scorecard } from "@/games/dice/screens/Scorecard";
 import { t, type MessageKey } from "@/i18n";
 import { SeatVideo } from "@/media/SeatVideo";
 import { useTableVideo } from "@/media/useTableVideo";
 import { CameraButton, RoomLight, TableMenu, TalkButton } from "@/table/TableControls";
 import { CopyField, ErrorBanner, HomeButton, shareTable, TableFooter, tableError, VideoNotice } from "@/table/TableParts";
-import { SeatStrip, type StripSeat } from "@/table/SeatStrip";
+import { SeatStrip, stripSize, type StripSeat } from "@/table/SeatStrip";
 import { tableStyles } from "@/table/tableStyles";
 import { useBlockedVideo } from "@/table/useBlockedVideo";
 import { ConfirmDialog } from "@/ui/ConfirmDialog";
@@ -122,6 +122,23 @@ function RollPips({ left }: { left: number }) {
   );
 }
 
+// The table's vertical sizes, shared by the styles and by the sum that fits the table to the screen.
+const TOP_ROOM = 54; // under the home and menu buttons
+const GAP = 10;
+const CONTENT_BOTTOM = 8;
+const STATUS_SLOT = 38;
+const WATCHERS_LINE = 15;
+const STRIP_MAX = 106;
+const STRIP_MIN = 64;
+const STRIP_MIN_TWO_ROWS = 96;
+const DIE_MAX = 56;
+const DIE_MIN = 40;
+const TRAY_TOP = 12; // room for a kept die to lift
+const TRAY_BOTTOM = 6;
+const TRAY_BORDER = 3;
+const TRAY_CHROME = TRAY_TOP + TRAY_BOTTOM + 2 * TRAY_BORDER + TAG_BELOW;
+const FIT_SPARE = 4;
+
 /**
  * The flat (2D) dice table. It draws what `useDice` holds and sends intents back through
  * `dispatch`. Game logic lives in the model, never here: a 3D table would replace this file and
@@ -139,6 +156,8 @@ export function DiceScreen({ credentials }: { credentials: Credentials }) {
   const [menuSheet, setMenuSheet] = useState<"info" | "log" | null>(null);
   const [seatSheet, setSeatSheet] = useState<PublicPlayer | null>(null);
   const [confirmRestart, setConfirmRestart] = useState(false);
+  // The scroll area's height and the scorecard's, measured, so the players and the tray can shrink to fit above the card.
+  const [fit, setFit] = useState({ viewport: 0, card: 0 });
   const showTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -180,7 +199,38 @@ export function DiceScreen({ credentials }: { credentials: Credentials }) {
   const preview = viewedIsCurrent && rolled && !m.rollSent;
   const canScore = m.canScoreNow && viewedIsCurrent;
 
-  const traySize = Math.min(56, Math.floor((Math.min(width, 520) - 32 - 28 - 4 * 12) / 5));
+  const seats = diceSeats({
+    lineup,
+    seated: m.table.players,
+    youId,
+    tracks: video.tracks,
+    closing: video.closing,
+    started: game != null,
+    currentId: current?.id,
+    viewedId: game ? viewed?.id : undefined,
+    winners: over ? game!.winners : [],
+    onPick: (id) => setPinned({ id, turn: turnKey }),
+    onSeat: setSeatSheet,
+  });
+
+  // During a game the whole table should fit without scrolling, the card's total included. What the card leaves
+  // over goes to the players and the tray: the video tiles give way first, then the dice.
+  const stripWidth = Math.min(width, 520) - 32;
+  const stripNatural = stripSize(seats.length, stripWidth, STRIP_MAX).height;
+  let stripCap = stripNatural;
+  let traySize = Math.min(DIE_MAX, Math.floor((Math.min(width, 520) - 32 - 28 - 4 * 12) / 5));
+  if (game && !over && fit.viewport > 0 && fit.card > 0) {
+    const watchersLine = watchers.length > 0 ? WATCHERS_LINE + GAP : 0;
+    const room = fit.viewport - (insets.top + TOP_ROOM) - CONTENT_BOTTOM - fit.card - (STATUS_SLOT - 2) - 3 * GAP - watchersLine - FIT_SPARE;
+    let short = stripNatural + traySize + TRAY_CHROME - room;
+    if (short > 0) {
+      const floor = Math.min(stripNatural, seats.length > 4 ? STRIP_MIN_TWO_ROWS : STRIP_MIN);
+      const cut = Math.min(short, stripNatural - floor);
+      stripCap = stripNatural - cut;
+      short -= cut;
+    }
+    if (short > 0) traySize = Math.max(DIE_MIN, traySize - short);
+  }
 
   function onLeave() {
     void m.table.leave().then(() => router.dismissTo("/"));
@@ -267,26 +317,14 @@ export function DiceScreen({ credentials }: { credentials: Credentials }) {
         <RoomLight />
         <ScrollView
           style={styles.scroll}
-          contentContainerStyle={[styles.content, { paddingTop: insets.top + 54 }]}
+          contentContainerStyle={[styles.content, { paddingTop: insets.top + TOP_ROOM }]}
           showsVerticalScrollIndicator={false}
+          onLayout={(e) => {
+            const viewport = Math.round(e.nativeEvent.layout.height);
+            setFit((value) => (value.viewport === viewport ? value : { ...value, viewport }));
+          }}
         >
-          <SeatStrip
-            width={Math.min(width, 520) - 32}
-            maxHeight={106}
-            seats={diceSeats({
-              lineup,
-              seated: m.table.players,
-              youId,
-              tracks: video.tracks,
-              closing: video.closing,
-              started: game != null,
-              currentId: current?.id,
-              viewedId: game ? viewed?.id : undefined,
-              winners: over ? game!.winners : [],
-              onPick: (id) => setPinned({ id, turn: turnKey }),
-              onSeat: setSeatSheet,
-            })}
-          />
+          <SeatStrip width={stripWidth} maxHeight={STRIP_MAX} maxTotal={stripCap} seats={seats} />
           {watchers.length > 0 ? (
             <Text style={styles.watchers} numberOfLines={1}>
               {t("dcWatchers", { names: watchers.map((player) => player.name).join(", ") })}
@@ -348,7 +386,13 @@ export function DiceScreen({ credentials }: { credentials: Credentials }) {
                 </View>
               )}
               {viewed ? (
-                <View style={styles.cardWrap}>
+                <View
+                  style={styles.cardWrap}
+                  onLayout={(e) => {
+                    const card = Math.round(e.nativeEvent.layout.height);
+                    setFit((value) => (value.card === card ? value : { ...value, card }));
+                  }}
+                >
                   <View style={styles.cardHead}>
                     <Text style={styles.cardTitle} numberOfLines={1}>
                       {viewed.id === youId ? t("dcYourCard") : t("dcCardOf", { name: viewed.name })}
@@ -515,7 +559,7 @@ const styles = {
   ...tableStyles,
   ...StyleSheet.create({
     scroll: { flex: 1 },
-    content: { paddingHorizontal: 16, paddingBottom: 8, gap: 10, alignSelf: "center", width: "100%", maxWidth: 520 },
+    content: { paddingHorizontal: 16, paddingBottom: CONTENT_BOTTOM, gap: GAP, alignSelf: "center", width: "100%", maxWidth: 520 },
     strip: { gap: 10, paddingHorizontal: 2, paddingVertical: 2, flexGrow: 1, justifyContent: "center" },
     chip: { width: 60, alignItems: "center", gap: 4 },
     chipGone: { opacity: 0.4 },
@@ -563,15 +607,15 @@ const styles = {
     chipScoreOn: { backgroundColor: "#c8ceff", borderColor: "#c8ceff" },
     chipScoreText: { color: "#c8ceff", fontSize: 12, fontWeight: "900", textAlign: "center", fontVariant: ["tabular-nums"] },
     chipScoreTextOn: { color: "#171b35" },
-    watchers: { color: "#73758b", fontSize: 12, textAlign: "center", marginTop: -4 },
+    watchers: { color: "#73758b", fontSize: 12, lineHeight: WATCHERS_LINE, textAlign: "center", marginTop: -4 },
     tray: {
       borderRadius: 24,
       paddingHorizontal: 14,
-      paddingTop: 16,
-      paddingBottom: 6,
+      paddingTop: TRAY_TOP,
+      paddingBottom: TRAY_BOTTOM,
       backgroundColor: "#0f3a31",
       backgroundImage: "radial-gradient(ellipse at 50% 30%, #1d6b58 0%, #124638 55%, #0b2c25 100%)",
-      borderWidth: 3,
+      borderWidth: TRAY_BORDER,
       borderColor: "#6b4a26",
       boxShadow: "inset 0 6px 18px rgba(0,0,0,0.55), 0 10px 24px rgba(0,0,0,0.5)",
       justifyContent: "center",
@@ -601,7 +645,7 @@ const styles = {
     podiumPlace: { color: "#f6d36b", fontWeight: "900", width: 16, textAlign: "center" },
     podiumName: { color: "#f7f7fc", fontWeight: "800", flex: 1 },
     podiumTotal: { color: "#f7f7fc", fontWeight: "900", fontVariant: ["tabular-nums"] },
-    statusSlot: { height: 38, marginTop: -2, justifyContent: "center" },
+    statusSlot: { height: STATUS_SLOT, marginTop: -2, justifyContent: "center" },
     status: { color: "#a6a8c8", fontSize: 14, lineHeight: 19, fontWeight: "700", textAlign: "center" },
     statusMine: { color: "#86e3c4" },
     cardWrap: { gap: 6 },

@@ -124,15 +124,22 @@ export function TrayDie({
           <DieFace face={shown} size={size} />
         </View>
       </Animated.View>
-      <View style={[styles.keepTag, held ? styles.keepTagOn : null]}>
-        <Text style={[styles.keepText, held ? styles.keepTextOn : null]}>{held ? t("dcKeep") : " "}</Text>
+      {/* The tag sits over the die's lower edge, so the tray needs no row of its own for it; a kept die lifts clear of it. */}
+      <View style={styles.keepRow} pointerEvents="none">
+        <View style={[styles.keepTag, held ? styles.keepTagOn : null]}>
+          <Text style={[styles.keepText, held ? styles.keepTextOn : null]}>{held ? t("dcKeep") : " "}</Text>
+        </View>
       </View>
     </Pressable>
   );
 }
 
+/** How far a tray die's slot reaches below the die, for the KEEP tag. */
+export const TAG_BELOW = 8;
+
 const styles = StyleSheet.create({
-  slot: { alignItems: "center", gap: 6 },
+  slot: { alignItems: "center", paddingBottom: TAG_BELOW },
+  keepRow: { position: "absolute", left: -8, right: -8, bottom: -1, alignItems: "center" },
   face: {
     backgroundColor: "#fbf6ea",
     backgroundImage: "linear-gradient(155deg, #ffffff 0%, #f6efdf 55%, #e5dac2 100%)",

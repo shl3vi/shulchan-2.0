@@ -24,13 +24,15 @@ export type StripSeat = {
  * How big each tile is. Up to four players share one row. Five or six take two rows of three,
  * with wider, shorter tiles, so each video stays big enough to see a face.
  */
-export function stripSize(count: number, width: number, maxHeight: number) {
+export function stripSize(count: number, width: number, maxHeight: number, maxTotal = Infinity) {
   const rows = count > 4 ? 2 : 1;
   const perRow = Math.ceil(Math.max(1, count) / rows);
   const gap = rows > 1 ? 6 : 8;
   const each = Math.floor((width - gap * Math.max(0, perRow - 1)) / perRow);
   const tileWidth = Math.min(120, each);
-  const tileHeight = rows > 1 ? Math.round(tileWidth * 0.72) : Math.min(maxHeight, Math.round(tileWidth * 1.2));
+  const natural = rows > 1 ? Math.round(tileWidth * 0.72) : Math.min(maxHeight, Math.round(tileWidth * 1.2));
+  // maxTotal caps the whole strip, both rows together, for a screen that has to fit everything without scrolling.
+  const tileHeight = Math.min(natural, Math.floor((maxTotal - gap * (rows - 1)) / rows));
   return { tileWidth, tileHeight, gap, rows, height: rows * tileHeight + (rows - 1) * gap };
 }
 
@@ -38,8 +40,8 @@ export function stripSize(count: number, width: number, maxHeight: number) {
  * The players along the top of a table, as video tiles side by side. Whose move it is glows,
  * and the winner gets a trophy. Used by games whose tables seat more than two.
  */
-export function SeatStrip({ seats, width, maxHeight }: { seats: StripSeat[]; width: number; maxHeight: number }) {
-  const { tileWidth, tileHeight, gap, height } = stripSize(seats.length, width, maxHeight);
+export function SeatStrip({ seats, width, maxHeight, maxTotal }: { seats: StripSeat[]; width: number; maxHeight: number; maxTotal?: number }) {
+  const { tileWidth, tileHeight, gap, height } = stripSize(seats.length, width, maxHeight, maxTotal);
   return (
     <View style={[styles.row, { gap, height }]}>
       {seats.map((seat) => (
