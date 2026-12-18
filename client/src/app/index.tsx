@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type ScrollViewInstance, type TextInputInstance } from "react-native";
+import { Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type LayoutChangeEvent, type ScrollViewInstance, type TextInputInstance } from "react-native";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import * as AppleAuthentication from "expo-apple-authentication";
 import { Image } from "expo-image";
@@ -40,9 +40,37 @@ function AppHome() {
   const keyboard = useKeyboardInset();
   const scroll = useRef<ScrollViewInstance>(null);
 
+  /** Where the open form sits in its panel, and each of its fields in the form: the keyboard must never cover the one in use. */
+  const formTop = useRef(0);
+  const fieldTops = useRef(new Map<string, number>());
+  const focusedField = useRef<string | null>(null);
+  /** With the keyboard up, the panel scrolls to the field being typed in (a game's own fields: to the end, as they come last). */
+  const revealField = useCallback(() => {
+    const top = focusedField.current == null ? undefined : fieldTops.current.get(focusedField.current);
+    if (top == null) scroll.current?.scrollToEnd({ animated: true });
+    else scroll.current?.scrollTo({ y: Math.max(0, formTop.current + top - 30), animated: true });
+  }, []);
   useEffect(() => {
-    if (keyboard > 0) scroll.current?.scrollToEnd({ animated: true });
-  }, [keyboard]);
+    if (keyboard > 0) revealField();
+  }, [keyboard, revealField]);
+  /** A form's text field: where it is, and that it is the one in use (scrolled to, if the keyboard is already up). */
+  function fieldLaidOut(key: string, event: LayoutChangeEvent) {
+    fieldTops.current.set(key, event.nativeEvent.layout.y);
+  }
+  function fieldFocused(key: string) {
+    focusedField.current = key;
+    if (keyboard > 0) revealField();
+  }
+  function fieldBlurred(key: string) {
+    if (focusedField.current === key) focusedField.current = null;
+  }
+  /** The panel shrinks once the keyboard is up: scroll again then, or the field slides out of sight. */
+  const panelResized = () => {
+    if (keyboard > 0) revealField();
+  };
+  const formLaidOut = (event: LayoutChangeEvent) => {
+    formTop.current = event.nativeEvent.layout.y;
+  };
   const seated = session.credentials != null;
 
   const align = isRtl() ? "right" : "left";
@@ -330,7 +358,7 @@ function AppHome() {
           </View>
         </View>}
       </View>
-      {host ? (
+      {host && !(keyboard > 0 && (creating || joining)) ? (
         <View style={styles.helloRow}>
           <Text style={styles.hello}>{t("hello", { name: host.name?.trim() || host.email.split("@")[0] || host.email })}</Text>
           <Pressable onPress={logout} hitSlop={8}>
@@ -375,7 +403,7 @@ function AppHome() {
           </View>
           <Text style={[styles.joinCodeText, styles.leaveActionText]}>{t("leaveTable")}</Text>
         </Pressable>
-      ) : (
+      ) : joining && keyboard > 0 ? null : (
       <Pressable
         style={({ pressed }) => [
           styles.joinCode,
@@ -404,6 +432,7 @@ function AppHome() {
       {mode !== "force" && !seated && creating ? (
         <ScrollView
           ref={scroll}
+          onLayout={panelResized}
           style={styles.panel}
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
@@ -452,11 +481,14 @@ function AppHome() {
         </View>
       ) : null}
       {host && kind != null ? (
-        <View style={[styles.felt, seated && styles.feltOff]}>
+        <View style={[styles.felt, seated && styles.feltOff]} onLayout={formLaidOut}>
           {!saved.loaded ? null : saved.name ? <PlayingAs name={saved.name} onChange={openNameEditor} /> : <>
           <Text style={[styles.label, { textAlign: align }]}>{t("yourName")}</Text>
           <TextInput
             ref={nameInput}
+            onLayout={(event) => fieldLaidOut("name", event)}
+            onFocus={() => fieldFocused("name")}
+            onBlur={() => fieldBlurred("name")}
             style={[styles.input, { textAlign: align }, nameMissing && styles.inputMissing]}
             value={name}
             onChangeText={(value) => {
@@ -489,7 +521,7 @@ function AppHome() {
         </ScrollView>
       ) : null}
       {mode !== "force" && !seated && error && !creating ? <Text style={styles.error}>{error}</Text> : null}
-      {mode === "force" || seated ? null : (
+      {mode === "force" || seated || (creating && keyboard > 0) ? null : (
         <Pressable
           style={({ pressed }) => [
             styles.joinCode,
@@ -519,18 +551,22 @@ function AppHome() {
       {mode !== "force" && joining && !seated ? (
         <ScrollView
           ref={scroll}
+          onLayout={panelResized}
           style={styles.panel}
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
           bounces={false}
           overScrollMode="never"
         >
-        <View style={styles.felt}>
+        <View style={styles.felt} onLayout={formLaidOut}>
           <Text style={[styles.label, { textAlign: align }]}>{t("tableId")}</Text>
           <TextInput
             style={[styles.input, styles.code]}
             value={joinGame}
             onChangeText={setJoinGame}
+            onLayout={(event) => fieldLaidOut("joinGame", event)}
+            onFocus={() => fieldFocused("joinGame")}
+            onBlur={() => fieldBlurred("joinGame")}
             autoCapitalize="characters"
             autoCorrect={false}
             placeholder="K7P2QX"
@@ -541,6 +577,9 @@ function AppHome() {
             style={[styles.input, styles.code]}
             value={joinPassword}
             onChangeText={setJoinPassword}
+            onLayout={(event) => fieldLaidOut("joinPassword", event)}
+            onFocus={() => fieldFocused("joinPassword")}
+            onBlur={() => fieldBlurred("joinPassword")}
             keyboardType="number-pad"
             placeholder="123456"
             placeholderTextColor="#73758b"
@@ -551,6 +590,9 @@ function AppHome() {
             style={[styles.input, { textAlign: align }]}
             value={joinName}
             onChangeText={setJoinName}
+            onLayout={(event) => fieldLaidOut("joinName", event)}
+            onFocus={() => fieldFocused("joinName")}
+            onBlur={() => fieldBlurred("joinName")}
             autoCapitalize="words"
             placeholder={t("enterYourName")}
             placeholderTextColor="#73758b"
