@@ -7,6 +7,7 @@ import { AdBanner } from "@/ads/AdBanner";
 import { API_URL } from "@/game/api";
 import { GetTheApp } from "@/game/GetTheApp";
 import { t, type MessageKey } from "@/i18n";
+import { LOOP_NATIVE_DRIVER } from "@/table/loopDriver";
 import { tableStyles } from "@/table/tableStyles";
 import { codeText } from "@/game/errors";
 
@@ -14,7 +15,7 @@ function WinnerSparkles() {
   const [spin] = useState(() => new Animated.Value(0));
   useEffect(() => {
     const loop = Animated.loop(
-      Animated.timing(spin, { toValue: 1, duration: 3600, easing: Easing.linear, useNativeDriver: true }),
+      Animated.timing(spin, { toValue: 1, duration: 3600, easing: Easing.linear, useNativeDriver: LOOP_NATIVE_DRIVER }),
     );
     loop.start();
     return () => loop.stop();

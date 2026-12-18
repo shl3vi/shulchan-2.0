@@ -1,14 +1,12 @@
 import { useEffect, useState } from "react";
-import { Animated, Easing, Platform, Pressable, StyleSheet, Text, View } from "react-native";
+import { Animated, Easing, Pressable, StyleSheet, Text, View } from "react-native";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useReducedMotion } from "react-native-reanimated";
 import { t } from "@/i18n";
+import { LOOP_NATIVE_DRIVER } from "@/table/loopDriver";
 
 /** One round of the shine and the ring, with a rest at the end of it. */
 const ROUND_MS = 3200;
-
-/** On the web a loop that asks for the native driver plays one round and stops. */
-const NATIVE = Platform.OS !== "web";
 
 /**
  * The gold "Invite a friend" button a new table opens with. It pops in, then a light crosses it and a ring spreads
@@ -26,9 +24,9 @@ export function InviteButton({ onPress }: { onPress?: () => void }) {
       return;
     }
     const loop = Animated.loop(
-      Animated.timing(round, { toValue: 1, duration: ROUND_MS, easing: Easing.linear, useNativeDriver: NATIVE }),
+      Animated.timing(round, { toValue: 1, duration: ROUND_MS, easing: Easing.linear, useNativeDriver: LOOP_NATIVE_DRIVER }),
     );
-    const enter = Animated.spring(pop, { toValue: 1, friction: 4, tension: 70, useNativeDriver: NATIVE });
+    const enter = Animated.spring(pop, { toValue: 1, friction: 4, tension: 70, useNativeDriver: LOOP_NATIVE_DRIVER });
     enter.start(({ finished }) => {
       if (finished) loop.start();
     });

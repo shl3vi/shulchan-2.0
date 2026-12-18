@@ -7,6 +7,7 @@ import { betAnchor, FELT, RAIL, SEAT_CENTERS, SEAT_H, SEAT_TOP, SEAT_W, STAGE_H,
 import { ownChipJustPlayed, playOwnChip, playSfx, type Sfx } from "@/game/sfx";
 import { t } from "@/i18n";
 import { RoomLight } from "@/table/TableControls";
+import { LOOP_NATIVE_DRIVER } from "@/table/loopDriver";
 
 export type SeatSlot = {
   id: string;
@@ -374,7 +375,7 @@ function WinnerFrame({ scale, children }: { scale: number; children: ReactNode }
         toValue: 1,
         duration: 2600,
         easing: Easing.linear,
-        useNativeDriver: true,
+        useNativeDriver: LOOP_NATIVE_DRIVER,
       }),
     );
     loop.start();
