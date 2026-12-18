@@ -21,6 +21,8 @@ import { BottomSheet } from "@/ui/BottomSheet";
 import { ConfirmDialog } from "@/ui/ConfirmDialog";
 import { PasswordSignIn } from "@/ui/PasswordSignIn";
 import { errorCode, errorText } from "@/game/errors";
+import * as Application from "expo-application";
+import * as Updates from "expo-updates";
 
 WebBrowser.maybeCompleteAuthSession();
 
@@ -61,7 +63,8 @@ function AppHome() {
   const [joinError, setJoinError] = useState<string | null>(null);
   const [joinBusy, setJoinBusy] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [languageOpen, setLanguageOpen] = useState(false);
+  /** Which card the settings sheet shows in place of its list, if any. */
+  const [settingsPage, setSettingsPage] = useState<"language" | "about" | null>(null);
   const [confirmLeave, setConfirmLeave] = useState(false);
   const currentLocale = useSyncExternalStore(subscribeLocale, locale, locale);
   const nameInput = useRef<TextInputInstance>(null);
@@ -187,7 +190,7 @@ function AppHome() {
   }
 
   const closeSettings = useCallback(() => {
-    setLanguageOpen(false);
+    setSettingsPage(null);
     setSettingsOpen(false);
   }, []);
 
@@ -271,19 +274,9 @@ function AppHome() {
           {Array.from({ length: 12 }, (_, index) => <View key={index} style={styles.dot} />)}
         </View>
       </View>
-      <ScrollView
-        ref={scroll}
-        style={styles.scroll}
-        contentContainerStyle={[
-          styles.content,
-          { paddingTop: insets.top + 22, paddingBottom: insets.bottom + 28 + keyboard },
-        ]}
-        keyboardShouldPersistTaps="handled"
-        showsVerticalScrollIndicator={false}
-        scrollEnabled={!seated}
-        alwaysBounceVertical={!seated}
-      >
       <StatusBar style="light" />
+      {/* The header stays put. Only the buttons and the forms they open scroll, under it. */}
+      <View style={[styles.header, { paddingTop: insets.top + 22 }]}>
       <View style={styles.hero}>
         <Pressable
           style={({ pressed }) => [styles.settingsButton, pressed && styles.buttonPressed]}
@@ -302,7 +295,8 @@ function AppHome() {
         </View>
         <Text style={styles.tag}>{t("tagline")}</Text>
         {config.announcement ? <Text style={styles.announcement}>{config.announcement}</Text> : null}
-        <View style={styles.heroArt}>
+        {/* While typing, the picture steps aside so the form keeps its room. */}
+        {keyboard > 0 ? null : <View style={styles.heroArt}>
           <View style={styles.heroHalo} />
           <View style={[styles.gameTile, styles.gameTileLeft]}>
             <Ionicons name="dice" size={31} color="#f3a66f" />
@@ -321,7 +315,7 @@ function AppHome() {
           <View style={[styles.gameTile, styles.gameTileRight]}>
             <Ionicons name="people" size={29} color="#f3a66f" />
           </View>
-        </View>
+        </View>}
       </View>
       {host ? (
         <View style={styles.helloRow}>
@@ -332,6 +326,17 @@ function AppHome() {
         </View>
       ) : null}
       {mode === "ok" ? null : <UpdateNotice mode={mode} />}
+      </View>
+      <ScrollView
+        ref={scroll}
+        style={styles.scroll}
+        contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 28 + keyboard }]}
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
+        scrollEnabled={!seated}
+        bounces={false}
+        overScrollMode="never"
+      >
       {mode === "force" ? null : seated ? (
         <Pressable
           style={({ pressed }) => [styles.return, pressed && styles.buttonPressed]}
@@ -549,10 +554,10 @@ function AppHome() {
       >
         <View style={[styles.settingsHeader, isRtl() && styles.settingsHeaderRtl]}>
           <View style={styles.settingsTitleRow}>
-            {languageOpen ? (
+            {settingsPage ? (
               <Pressable
                 style={({ pressed }) => [styles.settingsClose, pressed && styles.buttonPressed]}
-                onPress={() => setLanguageOpen(false)}
+                onPress={() => setSettingsPage(null)}
                 accessibilityRole="button"
                 accessibilityLabel={t("cancel")}
                 hitSlop={8}
@@ -564,7 +569,7 @@ function AppHome() {
                 <Ionicons name="settings-outline" size={20} color="#c8ceff" />
               </View>
             )}
-            <Text style={styles.settingsTitle}>{languageOpen ? t("language") : t("settings")}</Text>
+            <Text style={styles.settingsTitle}>{settingsPage === "language" ? t("language") : settingsPage === "about" ? t("about") : t("settings")}</Text>
           </View>
           <Pressable
             style={({ pressed }) => [styles.settingsClose, pressed && styles.buttonPressed]}
@@ -577,7 +582,8 @@ function AppHome() {
           </Pressable>
         </View>
         <View style={styles.accountCard}>
-          {languageOpen ? LOCALES.map((code, index) => (
+          {settingsPage === "about" ? <AboutRows align={align} /> : null}
+          {settingsPage === "language" ? LOCALES.map((code, index) => (
             <View key={code}>
               {index > 0 ? <View style={styles.accountDivider} /> : null}
               <Pressable
@@ -591,7 +597,7 @@ function AppHome() {
               </Pressable>
             </View>
           )) : null}
-          {languageOpen ? null : <>
+          {settingsPage ? null : <>
           <Pressable
             style={({ pressed }) => [styles.settingsRow, isRtl() && styles.settingsRowRtl, pressed && styles.buttonPressed]}
             onPress={() => openSettingsPage("/profile")}
@@ -623,10 +629,19 @@ function AppHome() {
           <View style={styles.accountDivider} />
           <Pressable
             style={({ pressed }) => [styles.settingsRow, isRtl() && styles.settingsRowRtl, pressed && styles.buttonPressed]}
-            onPress={() => setLanguageOpen(true)}
+            onPress={() => setSettingsPage("language")}
           >
             <Ionicons name="language-outline" size={20} color="#a8b2ff" />
             <Text style={[styles.settingsRowText, { textAlign: align }]} numberOfLines={1}>{t("language")}</Text>
+            <Ionicons name={isRtl() ? "chevron-back" : "chevron-forward"} size={18} color="#8f91a3" />
+          </Pressable>
+          <View style={styles.accountDivider} />
+          <Pressable
+            style={({ pressed }) => [styles.settingsRow, isRtl() && styles.settingsRowRtl, pressed && styles.buttonPressed]}
+            onPress={() => setSettingsPage("about")}
+          >
+            <Ionicons name="information-circle-outline" size={20} color="#a8b2ff" />
+            <Text style={[styles.settingsRowText, { textAlign: align }]} numberOfLines={1}>{t("about")}</Text>
             <Ionicons name={isRtl() ? "chevron-back" : "chevron-forward"} size={18} color="#8f91a3" />
           </Pressable>
           </>}
@@ -636,8 +651,33 @@ function AppHome() {
   );
 }
 
+/**
+ * What the About card lists: the app's version and build, and which over-the-air update it runs. Both are things
+ * a tester is asked for, and they tell a store build apart from an update.
+ */
+function AboutRows({ align }: { align: "left" | "right" }) {
+  const version = Application.nativeApplicationVersion ?? "?";
+  const build = Application.nativeBuildVersion;
+  const update = Updates.isEmbeddedLaunch || !Updates.updateId ? t("aboutBuiltIn") : Updates.updateId.slice(0, 8);
+  const rows: [string, string][] = [
+    [t("aboutVersion"), build ? `${version} (${build})` : version],
+    [t("aboutUpdate"), update],
+  ];
+  if (!Updates.isEmbeddedLaunch && Updates.createdAt) rows.push([t("aboutUpdated"), Updates.createdAt.toLocaleDateString()]);
+  return rows.map(([label, value], index) => (
+    <View key={label}>
+      {index > 0 ? <View style={styles.accountDivider} /> : null}
+      <View style={[styles.settingsRow, isRtl() && styles.settingsRowRtl]}>
+        <Text style={[styles.settingsRowText, { textAlign: align }]} numberOfLines={1}>{label}</Text>
+        <Text style={styles.aboutValue} selectable>{value}</Text>
+      </View>
+    </View>
+  ));
+}
+
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: "#090b16" },
+  header: { paddingHorizontal: 22 },
   scroll: { flex: 1 },
   content: { paddingHorizontal: 22 },
   backdrop: { position: "absolute", top: 0, right: 0, bottom: 0, left: 0, overflow: "hidden" },
@@ -1020,4 +1060,5 @@ const styles = StyleSheet.create({
   settingsRowRtl: { flexDirection: "row-reverse" },
   settingsRowText: { flex: 1, color: "#f7f7fc", fontSize: 16, fontWeight: "700" },
   accountDivider: { height: 1, backgroundColor: "rgba(205, 210, 255, 0.1)" },
+  aboutValue: { color: "#a8b2ff", fontSize: 15, fontWeight: "700", fontVariant: ["tabular-nums"] },
 });
