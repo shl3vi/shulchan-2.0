@@ -12,6 +12,7 @@ import { appleNonce, endHostSession, hostSession, isWeb, redeemHostCode, signInU
 import { useGameSession } from "@/game/GameSession";
 import { loadHost, saveHost, type Host } from "@/game/hostStore";
 import { nameProblem, playerName } from "@/game/name";
+import { saveName, useSavedName } from "@/game/nameStore";
 import { updateMode } from "@/game/remoteConfig";
 import { UpdateNotice, useRemoteConfig } from "@/game/UpdateNotice";
 import { useKeyboardInset } from "@/game/useKeyboardInset";
@@ -45,7 +46,8 @@ function AppHome() {
   const seated = session.credentials != null;
 
   const align = isRtl() ? "right" : "left";
-  const [name, setName] = useState("");
+  /** What was typed in the create form's name field. Untouched, it starts with the sign-in's first name. */
+  const [typedName, setName] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [nameMissing, setNameMissing] = useState(false);
@@ -64,7 +66,14 @@ function AppHome() {
   const [joinBusy, setJoinBusy] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   /** Which card the settings sheet shows in place of its list, if any. */
-  const [settingsPage, setSettingsPage] = useState<"language" | "about" | null>(null);
+  const [settingsPage, setSettingsPage] = useState<"language" | "about" | "table" | "name" | null>(null);
+  /** Shows "Saved" on Table settings, right after the name editor saved a new name. */
+  const [nameSaved, setNameSaved] = useState(false);
+  const saved = useSavedName();
+  /** The first name the sign-in gave, offered the first time a name is asked. */
+  const accountName = playerName(host?.name?.trim().split(/\s+/)[0] ?? "");
+  const name = typedName ?? accountName ?? "";
+  const seatedAs = session.state?.players.find((player) => player.id === session.credentials?.playerId)?.name;
   const [confirmLeave, setConfirmLeave] = useState(false);
   const currentLocale = useSyncExternalStore(subscribeLocale, locale, locale);
   const nameInput = useRef<TextInputInstance>(null);
@@ -184,9 +193,17 @@ function AppHome() {
   }
 
   const closeSettings = useCallback(() => {
+    setNameSaved(false);
     setSettingsPage(null);
     setSettingsOpen(false);
   }, []);
+
+  /** "Change" on a table form: straight to the name editor, whose back arrow leads to Table settings. */
+  function openNameEditor() {
+    setNameSaved(false);
+    setSettingsPage("name");
+    setSettingsOpen(true);
+  }
 
   /** Settings stays open under the page, so going back lands on it again. */
   function openSettingsPage(path: "/profile" | "/support" | "/legal") {
@@ -211,7 +228,7 @@ function AppHome() {
 
   async function sit() {
     if (updateMode() === "force") return;
-    const seatedName = playerName(joinName);
+    const seatedName = saved.name ?? playerName(joinName);
     if (!seatedName || joinGame.trim().length === 0 || joinPassword.trim().length === 0) {
       setJoinError(nameProblem(joinName) === "blocked" ? t("nameRejected") : t("nameLength"));
       return;
@@ -220,6 +237,7 @@ function AppHome() {
     setJoinBusy(true);
     try {
       await session.join(seatedName, normalizeCode(joinGame), joinPassword.trim());
+      if (!saved.name) await saveName(seatedName);
       router.push("/table");
     } catch (cause) {
       setJoinError(errorText(cause));
@@ -230,7 +248,7 @@ function AppHome() {
 
   async function create(nextKind: GameKind) {
     if (updateMode() === "force") return;
-    const seatedName = playerName(name);
+    const seatedName = saved.name ?? playerName(name);
     if (!seatedName) {
       setNameMissing(true);
       setError(nameProblem(name) === "blocked" ? t("nameRejected") : t("nameLength"));
@@ -244,6 +262,7 @@ function AppHome() {
     try {
       if (!host || !settings) return;
       await session.createAndSit(seatedName, host.token, nextKind, settings);
+      if (!saved.name) await saveName(seatedName);
       router.push({ pathname: "/table", params: { kind: nextKind } });
     } catch (cause) {
       if (errorCode(cause) === "sign-in-needed") {
@@ -434,6 +453,7 @@ function AppHome() {
       ) : null}
       {host && kind != null ? (
         <View style={[styles.felt, seated && styles.feltOff]}>
+          {!saved.loaded ? null : saved.name ? <PlayingAs name={saved.name} onChange={openNameEditor} /> : <>
           <Text style={[styles.label, { textAlign: align }]}>{t("yourName")}</Text>
           <TextInput
             ref={nameInput}
@@ -448,6 +468,10 @@ function AppHome() {
             placeholderTextColor="#73758b"
             maxLength={24}
           />
+          <Text style={[styles.nameHint, { textAlign: align }]}>
+            {accountName && name.trim() === accountName ? t("nameFromAccount") : t("nameRemembered")}
+          </Text>
+          </>}
           {(() => {
             const { OpenOptions } = games[kind];
             return <OpenOptions key={kind} onChange={setSettings} />;
@@ -521,6 +545,7 @@ function AppHome() {
             placeholder="123456"
             placeholderTextColor="#73758b"
           />
+          {!saved.loaded ? null : saved.name ? <PlayingAs name={saved.name} onChange={openNameEditor} /> : <>
           <Text style={[styles.label, { textAlign: align }]}>{t("yourName")}</Text>
           <TextInput
             style={[styles.input, { textAlign: align }]}
@@ -531,6 +556,8 @@ function AppHome() {
             placeholderTextColor="#73758b"
             maxLength={24}
           />
+          <Text style={[styles.nameHint, { textAlign: align }]}>{t("nameRemembered")}</Text>
+          </>}
           <Pressable
             style={[styles.deal, joinBusy && styles.dealBusy]}
             disabled={joinBusy}
@@ -556,14 +583,17 @@ function AppHome() {
       <BottomSheet
         visible={settingsOpen}
         onClose={closeSettings}
-        style={[styles.settingsSheet, { paddingBottom: Math.max(insets.bottom, 18) }]}
+        style={[styles.settingsSheet, { paddingBottom: Math.max(insets.bottom, 18) + (settingsPage === "name" ? keyboard : 0) }]}
       >
         <View style={[styles.settingsHeader, isRtl() && styles.settingsHeaderRtl]}>
           <View style={styles.settingsTitleRow}>
             {settingsPage ? (
               <Pressable
                 style={({ pressed }) => [styles.settingsClose, pressed && styles.buttonPressed]}
-                onPress={() => setSettingsPage(null)}
+                onPress={() => {
+                  setNameSaved(false);
+                  setSettingsPage(settingsPage === "name" ? "table" : null);
+                }}
                 accessibilityRole="button"
                 accessibilityLabel={t("cancel")}
                 hitSlop={8}
@@ -575,7 +605,13 @@ function AppHome() {
                 <Ionicons name="settings-outline" size={20} color="#c8ceff" />
               </View>
             )}
-            <Text style={styles.settingsTitle}>{settingsPage === "language" ? t("language") : settingsPage === "about" ? t("about") : t("settings")}</Text>
+            <Text style={styles.settingsTitle} numberOfLines={1}>
+              {settingsPage === "language" ? t("language")
+                : settingsPage === "about" ? t("about")
+                : settingsPage === "table" ? t("tableSettings")
+                : settingsPage === "name" ? t("nameAtTable")
+                : t("settings")}
+            </Text>
           </View>
           <Pressable
             style={({ pressed }) => [styles.settingsClose, pressed && styles.buttonPressed]}
@@ -587,8 +623,42 @@ function AppHome() {
             <Ionicons name="close" size={22} color="#c7c9d9" />
           </Pressable>
         </View>
+        {settingsPage === "name" ? (
+          <NameEditor
+            saved={saved.name}
+            seatedAs={seatedAs}
+            align={align}
+            onSaved={() => {
+              setSettingsPage("table");
+              setNameSaved(true);
+            }}
+          />
+        ) : (
         <View style={styles.accountCard}>
           {settingsPage === "about" ? <AboutRows align={align} /> : null}
+          {settingsPage === "table" ? (
+            <Pressable
+              style={({ pressed }) => [styles.settingsRow, isRtl() && styles.settingsRowRtl, pressed && styles.buttonPressed]}
+              onPress={() => {
+                setNameSaved(false);
+                setSettingsPage("name");
+              }}
+              accessibilityRole="button"
+            >
+              <Ionicons name="id-card-outline" size={20} color="#a8b2ff" />
+              <Text style={[styles.settingsRowText, { textAlign: align }]} numberOfLines={1}>{t("nameAtTable")}</Text>
+              {nameSaved ? (
+                <View style={[styles.savedMark, isRtl() && styles.settingsRowRtl]}>
+                  <Ionicons name="checkmark" size={14} color="#7ee0a6" />
+                  <Text style={styles.savedText}>{t("nameSaved")}</Text>
+                </View>
+              ) : null}
+              <Text style={[styles.aboutValue, styles.nameValue, !saved.name && styles.valueMuted]} numberOfLines={1}>
+                {saved.name ?? t("nameNotSet")}
+              </Text>
+              <Ionicons name={isRtl() ? "chevron-back" : "chevron-forward"} size={18} color="#8f91a3" />
+            </Pressable>
+          ) : null}
           {settingsPage === "language" ? LOCALES.map((code, index) => (
             <View key={code}>
               {index > 0 ? <View style={styles.accountDivider} /> : null}
@@ -612,6 +682,15 @@ function AppHome() {
             <Text style={[styles.settingsRowText, { textAlign: align }]} numberOfLines={1}>
               {host?.email ?? t("account")}
             </Text>
+            <Ionicons name={isRtl() ? "chevron-back" : "chevron-forward"} size={18} color="#8f91a3" />
+          </Pressable>
+          <View style={styles.accountDivider} />
+          <Pressable
+            style={({ pressed }) => [styles.settingsRow, isRtl() && styles.settingsRowRtl, pressed && styles.buttonPressed]}
+            onPress={() => setSettingsPage("table")}
+          >
+            <Ionicons name="options-outline" size={20} color="#a8b2ff" />
+            <Text style={[styles.settingsRowText, { textAlign: align }]} numberOfLines={1}>{t("tableSettings")}</Text>
             <Ionicons name={isRtl() ? "chevron-back" : "chevron-forward"} size={18} color="#8f91a3" />
           </Pressable>
           <View style={styles.accountDivider} />
@@ -652,7 +731,103 @@ function AppHome() {
           </Pressable>
           </>}
         </View>
+        )}
       </BottomSheet>
+    </View>
+  );
+}
+
+/** In a table form once a name is saved: who you sit down as, and the way to change it. */
+function PlayingAs({ name, onChange }: { name: string; onChange: () => void }) {
+  const [before, after = ""] = t("playingAs").split("{name}");
+  return (
+    <View style={[styles.playingAs, isRtl() && styles.settingsRowRtl]}>
+      <View style={styles.playingAsBadge}>
+        <Text style={styles.playingAsInitial}>{Array.from(name)[0]?.toUpperCase()}</Text>
+      </View>
+      <Text style={[styles.playingAsText, { textAlign: isRtl() ? "right" : "left" }]} numberOfLines={1}>
+        {before}
+        <Text style={styles.playingAsName}>{name}</Text>
+        {after}
+      </Text>
+      <Pressable style={styles.playingAsChange} onPress={onChange} accessibilityRole="button" hitSlop={8}>
+        <Text style={styles.playingAsChangeText}>{t("changeName")}</Text>
+      </Pressable>
+    </View>
+  );
+}
+
+/**
+ * Settings › Table settings › Name at the table. A new name is for the next table: a seat already taken
+ * keeps the name it was taken with, and the note says so.
+ */
+function NameEditor({ saved, seatedAs, align, onSaved }: {
+  saved: string | null;
+  seatedAs: string | undefined;
+  align: "left" | "right";
+  onSaved: () => void;
+}) {
+  const [draft, setDraft] = useState(saved ?? "");
+  const [problem, setProblem] = useState<string | null>(null);
+  const unchanged = saved != null && draft.trim() === saved;
+
+  async function save() {
+    const issue = nameProblem(draft);
+    if (issue) {
+      setProblem(issue === "blocked" ? t("nameRejected") : t("nameLength"));
+      return;
+    }
+    if (await saveName(draft)) onSaved();
+  }
+
+  return (
+    <View style={styles.nameEditor}>
+      <View style={styles.nameField}>
+        <TextInput
+          style={[styles.input, styles.nameInput, isRtl() && styles.nameInputRtl, { textAlign: align }, problem != null && styles.inputMissing]}
+          value={draft}
+          onChangeText={(value) => {
+            setDraft(value);
+            setProblem(null);
+          }}
+          autoFocus
+          autoCapitalize="words"
+          placeholder={t("enterYourName")}
+          placeholderTextColor="#73758b"
+          maxLength={24}
+          accessibilityLabel={t("nameAtTable")}
+          returnKeyType="done"
+          onSubmitEditing={() => void save()}
+        />
+        {draft ? (
+          <Pressable
+            style={[styles.nameClear, isRtl() ? styles.nameClearRtl : null]}
+            onPress={() => {
+              setDraft("");
+              setProblem(null);
+            }}
+            accessibilityRole="button"
+            accessibilityLabel={t("clearName")}
+          >
+            <Ionicons name="close-circle" size={20} color="#8f91a3" />
+          </Pressable>
+        ) : null}
+      </View>
+      <Text style={[problem ? styles.nameProblem : styles.nameHint, { textAlign: align }]}>{problem ?? t("nameHint")}</Text>
+      {seatedAs ? (
+        <View style={[styles.nameNote, isRtl() && styles.settingsRowRtl]}>
+          <Ionicons name="information-circle-outline" size={18} color="#a8b2ff" />
+          <Text style={[styles.nameNoteText, { textAlign: align }]}>{t("nameNextTable", { name: seatedAs })}</Text>
+        </View>
+      ) : null}
+      <Pressable
+        style={[styles.deal, styles.nameSave, unchanged && styles.dealOff]}
+        disabled={unchanged}
+        onPress={() => void save()}
+        accessibilityRole="button"
+      >
+        <Text style={styles.dealText}>{t("saveName")}</Text>
+      </Pressable>
     </View>
   );
 }
@@ -1068,4 +1243,55 @@ const styles = StyleSheet.create({
   settingsRowText: { flex: 1, color: "#f7f7fc", fontSize: 16, fontWeight: "700" },
   accountDivider: { height: 1, backgroundColor: "rgba(205, 210, 255, 0.1)" },
   aboutValue: { color: "#a8b2ff", fontSize: 15, fontWeight: "700", fontVariant: ["tabular-nums"] },
+  nameValue: { maxWidth: 140 },
+  valueMuted: { color: "#8f91a3" },
+  savedMark: { flexDirection: "row", alignItems: "center", gap: 4 },
+  savedText: { color: "#7ee0a6", fontSize: 13, fontWeight: "700" },
+  nameHint: { color: "#a6a8b8", fontSize: 13, lineHeight: 18 },
+  nameProblem: { color: "#fecaca", fontSize: 13, lineHeight: 18 },
+  nameEditor: { gap: 8 },
+  nameField: { justifyContent: "center" },
+  nameInput: { paddingRight: 44 },
+  nameInputRtl: { paddingRight: 14, paddingLeft: 44 },
+  nameClear: { position: "absolute", right: 2, width: 44, height: 44, alignItems: "center", justifyContent: "center" },
+  nameClearRtl: { right: undefined, left: 2 },
+  nameNote: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    gap: 10,
+    paddingVertical: 12,
+    paddingHorizontal: 14,
+    borderRadius: 16,
+    backgroundColor: "rgba(168, 178, 255, 0.08)",
+    borderWidth: 1,
+    borderColor: "rgba(168, 178, 255, 0.28)",
+  },
+  nameNoteText: { flex: 1, color: "#d9dcf2", fontSize: 14, lineHeight: 20 },
+  nameSave: { marginTop: 4 },
+  dealOff: { opacity: 0.45 },
+  playingAs: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    marginTop: 2,
+    paddingVertical: 6,
+    paddingHorizontal: 12,
+    borderRadius: 16,
+    backgroundColor: "rgba(8, 10, 23, 0.6)",
+    borderWidth: 1,
+    borderColor: "rgba(198, 203, 255, 0.14)",
+  },
+  playingAsBadge: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: "rgba(168, 178, 255, 0.16)",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  playingAsInitial: { color: "#c8ceff", fontWeight: "900", fontSize: 16 },
+  playingAsText: { flex: 1, color: "#a6a8b8", fontSize: 15 },
+  playingAsName: { color: "#f7f7fc", fontWeight: "800" },
+  playingAsChange: { minHeight: 44, justifyContent: "center", paddingHorizontal: 4 },
+  playingAsChangeText: { color: "#a8b2ff", fontWeight: "800", fontSize: 15 },
 });

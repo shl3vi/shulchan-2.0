@@ -8,6 +8,7 @@ import { isWeb } from "@/game/api";
 import { GetTheApp } from "@/game/GetTheApp";
 import { useGameSession } from "@/game/GameSession";
 import { nameProblem, playerName } from "@/game/name";
+import { saveName, useSavedName } from "@/game/nameStore";
 import { updateMode } from "@/game/remoteConfig";
 import { UpdateNotice, useRemoteConfig } from "@/game/UpdateNotice";
 import { isRtl, t } from "@/i18n";
@@ -34,7 +35,10 @@ export default function JoinScreen() {
   const invite = typeof params.game === "string" && typeof linkPassword === "string" && params.game && linkPassword;
   const [game, setGame] = useState(typeof params.game === "string" ? params.game : "");
   const [password, setPassword] = useState(linkPassword ?? "");
-  const [name, setName] = useState("");
+  const saved = useSavedName();
+  /** What was typed. Untouched, the field holds the name used last time on this device (or in this browser). */
+  const [typedName, setName] = useState<string | null>(null);
+  const name = typedName ?? saved.name ?? "";
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const align = isRtl() ? "right" : "left";
@@ -62,6 +66,7 @@ export default function JoinScreen() {
     setBusy(true);
     try {
       await session.join(seatedName, normalizeCode(game), password.trim());
+      await saveName(seatedName);
       router.replace("/table");
     } catch (cause) {
       setError(errorText(cause));
@@ -116,6 +121,9 @@ export default function JoinScreen() {
           placeholderTextColor="#78716c"
           maxLength={24}
         />
+        <Text style={[styles.nameHint, { textAlign: align }]}>
+          {saved.name && name.trim() === saved.name ? t("nameRememberedLast") : isWeb ? t("nameRememberedBrowser") : t("nameRemembered")}
+        </Text>
         <Pressable style={[styles.deal, (busy || !ready) && styles.dealBusy]} disabled={busy || !ready} onPress={sit}>
           <Text style={styles.dealText}>{busy ? t("sittingDown") : t("sitDown")}</Text>
         </Pressable>
@@ -169,4 +177,5 @@ const styles = StyleSheet.create({
   dealBusy: { opacity: 0.7 },
   dealText: { color: "#1c1917", fontWeight: "900", fontSize: 18 },
   error: { color: "#fecaca", marginTop: 4 },
+  nameHint: { color: "#a8a29e", fontSize: 13, lineHeight: 18 },
 });
