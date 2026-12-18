@@ -176,8 +176,9 @@ const styles = {
     circleWrap: { width: 92, height: 92, alignItems: "center", justifyContent: "center" },
     sparkOrbit: { position: "absolute", width: 160, height: 160, left: -34, top: -34 },
     spark: { position: "absolute", color: "#f6d36b", fontSize: 16, fontWeight: "900" },
-    // Whose move it is: a soft mint ring with a glow, not a hard outline.
-    circleLit: { borderWidth: 3, borderColor: "#86e3c4", boxShadow: "0 0 16px rgba(134,227,196,0.5), 0 8px 16px rgba(0,0,0,0.5)" },
+    // Whose move it is: a soft mint ring with a glow, not a hard outline. The ring's extra width is drawn outside
+    // the circle, so the face or video in it does not shift when the move passes.
+    circleLit: { borderColor: "#86e3c4", boxShadow: "0 0 0 1px #86e3c4, 0 0 16px rgba(134,227,196,0.5), 0 8px 16px rgba(0,0,0,0.5)" },
     circle: {
       width: 92,
       height: 92,

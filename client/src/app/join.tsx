@@ -80,7 +80,7 @@ export default function JoinScreen() {
       <StatusBar style="light" />
       {invite || isWeb ? null : (
         <Pressable style={[styles.home, { top: insets.top + 8 }]} onPress={() => router.dismissTo("/")} hitSlop={8}>
-          <Ionicons name="home" size={20} color="#fafaf9" />
+          <Ionicons name="home" size={20} color="#f7f7fc" />
         </Pressable>
       )}
       <Text style={styles.mark}>{invite ? t("invited") : t("joinTable")}</Text>
@@ -98,7 +98,7 @@ export default function JoinScreen() {
               autoCapitalize="characters"
               autoCorrect={false}
               placeholder="K7P2QX"
-              placeholderTextColor="#78716c"
+              placeholderTextColor="#6f7390"
             />
             <Text style={[styles.label, { textAlign: align }]}>{t("password")}</Text>
             <TextInput
@@ -107,7 +107,7 @@ export default function JoinScreen() {
               onChangeText={setPassword}
               keyboardType="number-pad"
               placeholder="123456"
-              placeholderTextColor="#78716c"
+              placeholderTextColor="#6f7390"
             />
           </>
         )}
@@ -118,7 +118,7 @@ export default function JoinScreen() {
           onChangeText={setName}
           autoCapitalize="words"
           placeholder={t("enterYourName")}
-          placeholderTextColor="#78716c"
+          placeholderTextColor="#6f7390"
           maxLength={24}
         />
         <Text style={[styles.nameHint, { textAlign: align }]}>
@@ -137,7 +137,7 @@ export default function JoinScreen() {
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: "#07110d", paddingHorizontal: 20 },
+  screen: { flex: 1, backgroundColor: "#090b16", paddingHorizontal: 20 },
   home: {
     position: "absolute",
     left: 12,
@@ -145,37 +145,37 @@ const styles = StyleSheet.create({
     width: 42,
     height: 42,
     borderRadius: 21,
-    backgroundColor: "rgba(12,10,9,0.78)",
+    backgroundColor: "rgba(20, 23, 42, 0.82)",
     borderWidth: 1,
-    borderColor: "rgba(246,211,107,0.45)",
+    borderColor: "rgba(205, 210, 255, 0.22)",
     alignItems: "center",
     justifyContent: "center",
   },
-  mark: { color: "#f6d36b", fontSize: 28, fontWeight: "900", letterSpacing: 2, textAlign: "center" },
-  tag: { color: "#d6d3d1", textAlign: "center", marginTop: 8, marginBottom: 22, fontSize: 15 },
+  mark: { color: "#f3a66f", fontSize: 28, fontWeight: "900", letterSpacing: 2, textAlign: "center" },
+  tag: { color: "#c8ceff", textAlign: "center", marginTop: 8, marginBottom: 22, fontSize: 15 },
   felt: {
-    backgroundColor: "#1c1917",
+    backgroundColor: "rgba(20, 23, 42, 0.82)",
     borderRadius: 28,
     borderWidth: 1,
-    borderColor: "#44403c",
+    borderColor: "rgba(205, 210, 255, 0.16)",
     padding: 18,
     gap: 8,
   },
-  label: { color: "#f6d36b", fontWeight: "800" },
+  label: { color: "#c8ceff", fontWeight: "800", letterSpacing: 0.6 },
   input: {
-    backgroundColor: "#0c0a09",
+    backgroundColor: "rgba(8, 10, 23, 0.78)",
     color: "white",
     borderRadius: 14,
     borderWidth: 1,
-    borderColor: "#44403c",
+    borderColor: "rgba(198, 203, 255, 0.2)",
     paddingHorizontal: 14,
     paddingVertical: 12,
     fontSize: 16,
   },
   code: { textAlign: "center", letterSpacing: 4, fontSize: 20, fontWeight: "800" },
-  deal: { marginTop: 8, backgroundColor: "#f6d36b", borderRadius: 24, paddingVertical: 14, alignItems: "center" },
+  deal: { marginTop: 8, backgroundColor: "#f3a66f", borderRadius: 24, paddingVertical: 14, alignItems: "center" },
   dealBusy: { opacity: 0.7 },
-  dealText: { color: "#1c1917", fontWeight: "900", fontSize: 18 },
+  dealText: { color: "#2a130a", fontWeight: "900", fontSize: 18 },
   error: { color: "#fecaca", marginTop: 4 },
-  nameHint: { color: "#a8a29e", fontSize: 13, lineHeight: 18 },
+  nameHint: { color: "#a6a8b8", fontSize: 13, lineHeight: 18 },
 });

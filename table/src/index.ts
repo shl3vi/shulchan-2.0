@@ -182,10 +182,10 @@ app.get("/join", (req, res) => {
 <link rel="shortcut icon" href="/assets/favicon.ico">
 <link rel="apple-touch-icon" sizes="180x180" href="/assets/apple-touch-icon-kit.png">
 <style>
-  body { margin: 0; min-height: 100vh; min-height: 100dvh; display: grid; place-items: center; align-content: center; gap: 0.4rem; padding: max(1.5rem, env(safe-area-inset-top)) max(1.25rem, env(safe-area-inset-right)) max(1.5rem, env(safe-area-inset-bottom)) max(1.25rem, env(safe-area-inset-left)); background: #07110d; color: #fafaf9; font-family: -apple-system, "Segoe UI", sans-serif; text-align: center; }
+  body { margin: 0; min-height: 100vh; min-height: 100dvh; display: grid; place-items: center; align-content: center; gap: 0.4rem; padding: max(1.5rem, env(safe-area-inset-top)) max(1.25rem, env(safe-area-inset-right)) max(1.5rem, env(safe-area-inset-bottom)) max(1.25rem, env(safe-area-inset-left)); background: #090b16; color: #f7f7fc; font-family: -apple-system, "Segoe UI", sans-serif; text-align: center; }
   p { margin: 0; font-size: 1.15rem; line-height: 1.4; }
-  a { display: inline-flex; align-items: center; justify-content: center; min-height: 3rem; min-width: 8rem; margin-top: 0.8rem; background: #f6d36b; color: #1c1917; text-decoration: none; font-weight: 800; padding: 0.8rem 1.4rem; border-radius: 999px; }
-  a.web { background: transparent; color: #f6d36b; border: 1px solid rgba(246, 211, 107, 0.55); margin-top: 0.2rem; }
+  a { display: inline-flex; align-items: center; justify-content: center; min-height: 3rem; min-width: 8rem; margin-top: 0.8rem; background: #f3a66f; color: #2a130a; text-decoration: none; font-weight: 800; padding: 0.8rem 1.4rem; border-radius: 999px; }
+  a.web { background: transparent; color: #c8ceff; border: 1px solid rgba(198, 203, 255, 0.35); margin-top: 0.2rem; }
 </style>
 </head>
 <body>

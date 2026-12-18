@@ -529,7 +529,7 @@ const styles = {
       justifyContent: "center",
     },
     chipClip: { width: "100%", height: "100%", borderRadius: 24, overflow: "hidden", alignItems: "center", justifyContent: "center" },
-    chipActive: { borderWidth: 3, borderColor: "#86e3c4", boxShadow: "0 0 14px rgba(134,227,196,0.55)" },
+    chipActive: { borderColor: "#86e3c4", boxShadow: "0 0 0 1px #86e3c4, 0 0 14px rgba(134,227,196,0.55)" },
     chipWinner: { borderColor: "#f6d36b", boxShadow: "0 0 16px rgba(246,211,107,0.6)" },
     chipInitial: { color: "#fafaf9", fontSize: 20, fontWeight: "800" },
     crown: { position: "absolute", top: -6, right: -6, width: 22, height: 22, borderRadius: 11, backgroundColor: "#f6d36b", alignItems: "center", justifyContent: "center" },

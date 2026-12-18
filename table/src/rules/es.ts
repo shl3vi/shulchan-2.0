@@ -253,7 +253,7 @@ export const es: Copy = {
         ["Turno", "Tira hasta tres veces. Guarda dados entre tiradas."],
         ["Anotar", "Anota los dados en una casilla vacía, aunque sea un 0."],
         ["Arriba", "63 o más en las seis casillas de arriba suma 35."],
-        ["Quíntuple", "Cinco iguales valen 50, y cada uno extra 100."],
+        ["Yatzy", "Cinco iguales son un Yatzy: 50, y cada uno extra 100."],
         ["Final", "Tras 13 rondas gana el total más alto."],
       ],
       sections: [
@@ -294,7 +294,7 @@ export const es: Copy = {
                   ["Full", "Tres de un número y dos de otro", "25"],
                   ["Escalera pequeña", "Cuatro números seguidos", "30"],
                   ["Escalera grande", "Cinco números seguidos", "40"],
-                  ["Quíntuple", "Los cinco dados iguales", "50"],
+                  ["Yatzy", "Los cinco dados iguales", "50"],
                   ["Chance", "Cualquier cosa", "Suma de los cinco"],
                 ],
               },
@@ -303,10 +303,10 @@ export const es: Copy = {
         },
         {
           id: "five",
-          title: "Quíntuples extra",
+          title: "Bono de Yatzy y comodín",
           blocks: [
-            { p: "Si vuelves a sacar cinco iguales cuando tu casilla de quíntuple ya tiene 50, ganas un **bono de 100 puntos**, cada vez." },
-            { p: "Una vez llena esa casilla, con 50 o con 0, un quíntuple también sirve de **comodín**: puede llenar el full, la escalera pequeña o la grande con su puntuación completa." },
+            { p: "Si vuelves a sacar un Yatzy cuando tu casilla de Yatzy ya tiene 50, ganas un **bono de 100 puntos**, cada vez." },
+            { p: "Una vez llena esa casilla, con 50 o con 0, un Yatzy también sirve de **comodín**: puede llenar el full, la escalera pequeña o la grande con su puntuación completa." },
           ],
         },
         {
@@ -319,7 +319,7 @@ export const es: Copy = {
         },
       ],
       faq: [
-        ["¿Es Yatzy o Yahtzee?", "El Yatzy de LOOCHKA usa la hoja que mucha gente conoce como Yahtzee: full 25, escaleras 30 y 40, quíntuple 50 y los bonos."],
+        ["¿Es Yatzy o Yahtzee?", "El Yatzy de LOOCHKA usa la hoja que mucha gente conoce como Yahtzee: full 25, escaleras 30 y 40, Yatzy 50 y los bonos."],
         ["¿Tengo que usar las tres tiradas?", "No. Puedes anotar después de la primera o la segunda."],
         ["¿Puedo anotar 0 a propósito?", "Sí. A veces es el mejor sitio para una tirada mala."],
         ["¿Puedo guardar dados de una tirada anterior?", "Sí. Los dados guardados siguen guardados hasta que los sueltas o anotas."],

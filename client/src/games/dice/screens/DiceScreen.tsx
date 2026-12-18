@@ -339,7 +339,14 @@ export function DiceScreen({ credentials }: { credentials: Credentials }) {
                   </>
                 )}
               </View>
-              {status && action ? <Text style={[styles.status, myTurn ? styles.statusMine : null]}>{status}</Text> : null}
+              {/* Always there during a game and always two lines tall, so the card under it stays put when the turn changes. */}
+              {over ? null : (
+                <View style={styles.statusSlot}>
+                  {status && action ? (
+                    <Text style={[styles.status, myTurn ? styles.statusMine : null]} numberOfLines={2}>{status}</Text>
+                  ) : null}
+                </View>
+              )}
               {viewed ? (
                 <View style={styles.cardWrap}>
                   <View style={styles.cardHead}>
@@ -523,7 +530,7 @@ const styles = {
       alignItems: "center",
       justifyContent: "center",
     },
-    chipActive: { borderWidth: 3, borderColor: "#86e3c4", boxShadow: "0 0 14px rgba(134,227,196,0.55)" },
+    chipActive: { borderColor: "#86e3c4", boxShadow: "0 0 0 1px #86e3c4, 0 0 14px rgba(134,227,196,0.55)" },
     chipWinner: { borderColor: "#f6d36b", boxShadow: "0 0 16px rgba(246,211,107,0.6)" },
     chipClip: { width: "100%", height: "100%", borderRadius: 24, overflow: "hidden", alignItems: "center", justifyContent: "center" },
     chipInitial: { color: "#fafaf9", fontSize: 20, fontWeight: "800" },
@@ -594,7 +601,8 @@ const styles = {
     podiumPlace: { color: "#f6d36b", fontWeight: "900", width: 16, textAlign: "center" },
     podiumName: { color: "#f7f7fc", fontWeight: "800", flex: 1 },
     podiumTotal: { color: "#f7f7fc", fontWeight: "900", fontVariant: ["tabular-nums"] },
-    status: { color: "#a6a8c8", fontSize: 14, fontWeight: "700", textAlign: "center", marginTop: -2 },
+    statusSlot: { height: 38, marginTop: -2, justifyContent: "center" },
+    status: { color: "#a6a8c8", fontSize: 14, lineHeight: 19, fontWeight: "700", textAlign: "center" },
     statusMine: { color: "#86e3c4" },
     cardWrap: { gap: 6 },
     cardHead: { flexDirection: "row", alignItems: "baseline", justifyContent: "space-between", paddingHorizontal: 6 },

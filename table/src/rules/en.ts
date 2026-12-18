@@ -258,18 +258,18 @@ export const en: Copy = {
       title: "How to play Yatzy",
       metaTitle: "How to Play Yatzy: Rules, Scorecard and Bonuses | LOOCHKA",
       description:
-        "Yatzy rules in plain words: three rolls a turn, the 13 scorecard boxes, the 35-point bonus at 63, five of a kind and the 100-point bonus.",
+        "Yatzy rules in plain words: three rolls a turn, the 13 scorecard boxes, the 35-point bonus at 63, the Yatzy box and the 100-point bonus.",
       lede: "Roll five dice up to three times a turn, then score them in one of 13 boxes. After 13 rounds, the highest total wins.",
       facts: [["1–6", "players"], ["5", "dice"], ["13", "rounds"]],
       figure: "Five dice in a row, two to six: a large straight, worth 40.",
-      summary: "Roll five dice up to three times a turn and fill 13 boxes. Bonus at 63, and 100 for every extra five of a kind.",
+      summary: "Roll five dice up to three times a turn and fill 13 boxes. Bonus at 63, and 100 for every extra Yatzy.",
       players: "1–6 players",
       length: "About 25 min",
       quick: [
         ["Turn", "Roll up to three times. Keep any dice between rolls."],
         ["Score", "Write the dice in one empty box, even for 0."],
         ["Top", "63 or more in the top six boxes adds 35."],
-        ["Five", "Five of a kind scores 50, and every extra one 100."],
+        ["Yatzy", "Five of a kind is a Yatzy: 50, and every extra one 100."],
         ["End", "After 13 rounds the highest total wins."],
       ],
       sections: [
@@ -316,7 +316,7 @@ export const en: Copy = {
                   ["Full house", "Three of one number and two of another", "25"],
                   ["Small straight", "Four numbers in a row", "30"],
                   ["Large straight", "Five numbers in a row", "40"],
-                  ["Five of a kind", "All five dice the same", "50"],
+                  ["Yatzy", "All five dice the same", "50"],
                   ["Chance", "Anything", "All five dice"],
                 ],
               },
@@ -325,10 +325,10 @@ export const en: Copy = {
         },
         {
           id: "five",
-          title: "Extra five of a kinds",
+          title: "Yatzy bonus and joker",
           blocks: [
-            { p: "Roll five of a kind again after your Five of a kind box holds 50, and you earn a **100-point bonus**, every time." },
-            { p: "Once that box is filled, with 50 or with 0, a five of a kind also works as a **joker**: it can fill Full house, Small straight or Large straight for their full score." },
+            { p: "Roll another Yatzy after your Yatzy box holds 50, and you earn a **100-point bonus**, every time." },
+            { p: "Once that box is filled, with 50 or with 0, a Yatzy also works as a **joker**: it can fill Full house, Small straight or Large straight for their full score." },
           ],
         },
         {
@@ -341,7 +341,7 @@ export const en: Copy = {
         },
       ],
       faq: [
-        ["Is this Yatzy or Yahtzee?", "LOOCHKA’s Yatzy uses the scorecard many people know as Yahtzee: full house 25, straights 30 and 40, five of a kind 50 and the bonuses."],
+        ["Is this Yatzy or Yahtzee?", "LOOCHKA’s Yatzy uses the scorecard many people know as Yahtzee: full house 25, straights 30 and 40, Yatzy 50 and the bonuses."],
         ["Do I have to use all three rolls?", "No. You can score after the first or second roll."],
         ["Can I score 0 on purpose?", "Yes. Sometimes it is the best place for a poor roll."],
         ["Can I keep dice from an earlier roll?", "Yes. Dice you keep stay kept until you let them go or score."],

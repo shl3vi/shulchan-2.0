@@ -42,7 +42,7 @@ export function GetTheApp({ variant }: { variant: "card" | "strip" }) {
   if (variant === "strip") {
     return (
       <View style={[styles.strip, isRtl() && styles.reverse]}>
-        <Ionicons name="phone-portrait-outline" size={18} color="#f6d36b" />
+        <Ionicons name="phone-portrait-outline" size={18} color="#f3a66f" />
         <Text style={[styles.stripText, { textAlign: align }]} numberOfLines={2}>{t("getAppTitle")}</Text>
         <Pressable style={styles.stripButton} onPress={open} hitSlop={6}>
           <Text style={styles.buttonText}>{t("getApp")}</Text>
@@ -55,7 +55,7 @@ export function GetTheApp({ variant }: { variant: "card" | "strip" }) {
           hitSlop={10}
           accessibilityRole="button"
         >
-          <Ionicons name="close" size={18} color="#a8a29e" />
+          <Ionicons name="close" size={18} color="#a6a8b8" />
         </Pressable>
       </View>
     );
@@ -66,7 +66,7 @@ export function GetTheApp({ variant }: { variant: "card" | "strip" }) {
       <Text style={[styles.title, { textAlign: align }]}>{t("getAppTitle")}</Text>
       <Text style={[styles.body, { textAlign: align }]}>{t("getAppBody")}</Text>
       <Pressable style={styles.cardButton} onPress={open}>
-        <Ionicons name="download-outline" size={18} color="#1c1917" />
+        <Ionicons name="download-outline" size={18} color="#2a130a" />
         <Text style={styles.buttonText}>{t("getApp")}</Text>
       </Pressable>
     </View>
@@ -76,15 +76,15 @@ export function GetTheApp({ variant }: { variant: "card" | "strip" }) {
 const styles = StyleSheet.create({
   card: {
     marginTop: 16,
-    backgroundColor: "rgba(246, 211, 107, 0.08)",
-    borderColor: "rgba(246, 211, 107, 0.45)",
+    backgroundColor: "rgba(243, 166, 111, 0.08)",
+    borderColor: "rgba(243, 166, 111, 0.4)",
     borderWidth: 1,
     borderRadius: 22,
     padding: 16,
     gap: 6,
   },
-  title: { color: "#f6d36b", fontWeight: "900", fontSize: 16 },
-  body: { color: "#d6d3d1", fontSize: 14, lineHeight: 20 },
+  title: { color: "#f3a66f", fontWeight: "900", fontSize: 16 },
+  body: { color: "#c8ceff", fontSize: 14, lineHeight: 20 },
   cardButton: {
     marginTop: 6,
     flexDirection: "row",
@@ -92,11 +92,11 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     alignItems: "center",
     gap: 8,
-    backgroundColor: "#f6d36b",
+    backgroundColor: "#f3a66f",
     borderRadius: 999,
     paddingVertical: 11,
   },
-  buttonText: { color: "#1c1917", fontWeight: "900", fontSize: 14 },
+  buttonText: { color: "#2a130a", fontWeight: "900", fontSize: 14 },
   strip: {
     flexDirection: "row",
     alignItems: "center",
@@ -105,9 +105,9 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
     backgroundColor: "#14172a",
     borderTopWidth: 1,
-    borderTopColor: "rgba(246, 211, 107, 0.3)",
+    borderTopColor: "rgba(243, 166, 111, 0.3)",
   },
   reverse: { flexDirection: "row-reverse" },
   stripText: { flex: 1, color: "#f7f7fc", fontWeight: "700", fontSize: 13 },
-  stripButton: { backgroundColor: "#f6d36b", borderRadius: 999, paddingHorizontal: 12, paddingVertical: 7, flexShrink: 0 },
+  stripButton: { backgroundColor: "#f3a66f", borderRadius: 999, paddingHorizontal: 12, paddingVertical: 7, flexShrink: 0 },
 });

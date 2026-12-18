@@ -94,7 +94,7 @@ const styles = StyleSheet.create({
   initial: { color: "#fafaf9", fontWeight: "800" },
   gone: { opacity: 0.4 },
   chosen: { borderColor: "#c8ceff" },
-  active: { borderWidth: 3, borderColor: "#86e3c4", boxShadow: "0 0 16px rgba(134,227,196,0.55), 0 6px 14px rgba(0,0,0,0.45)" },
+  active: { borderColor: "#86e3c4", boxShadow: "0 0 0 1px #86e3c4, 0 0 16px rgba(134,227,196,0.55), 0 6px 14px rgba(0,0,0,0.45)" },
   winner: { borderColor: "#f6d36b", boxShadow: "0 0 18px rgba(246,211,107,0.6)" },
   nameBand: {
     position: "absolute",
