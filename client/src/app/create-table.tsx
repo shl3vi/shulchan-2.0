@@ -29,7 +29,7 @@ function CreateTableScreen() {
   const router = useRouter();
   const session = useGameSession();
   const account = useHost();
-  const { host, busy, error, setBusy, setError } = account;
+  const { host, loaded, busy, error, setBusy, setError } = account;
   useRemoteConfig();
   const align = isRtl() ? "right" : "left";
   const saved = useSavedName();
@@ -102,7 +102,7 @@ function CreateTableScreen() {
       footer={footer}
       overlay={<NameSheet visible={editingName} saved={saved.name} onClose={() => setEditingName(false)} />}
     >
-      {!host ? (
+      {loaded && !host ? (
         <View style={lobby.felt}>
           <Text style={[styles.signInHint, { textAlign: align }]}>{t("signInToCreate")}</Text>
           <View style={styles.signInChoices}>

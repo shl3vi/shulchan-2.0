@@ -10,16 +10,22 @@ import { t } from "@/i18n";
 
 WebBrowser.maybeCompleteAuthSession();
 
+/** The host as last read or set on this device, so a screen opened later starts with it. Undefined until read once. */
+let known: Host | null | undefined;
+
 /**
  * The signed-in host on this device, and the ways to sign in and out. Each screen that uses it reloads the host
  * whenever it comes into view, so a sign-in or sign-out on one screen shows on the others.
  */
 export function useHost() {
-  const [host, setHostState] = useState<Host | null>(null);
+  const [host, setHostState] = useState<Host | null>(known ?? null);
+  /** False until this device's saved sign-in has been read: until then, neither "signed in" nor "signed out" is shown. */
+  const [loaded, setLoaded] = useState(known !== undefined);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const setHost = useCallback(async (next: Host | null) => {
+    known = next;
     setHostState(next);
     await saveHost(next);
   }, []);
@@ -27,18 +33,22 @@ export function useHost() {
   useFocusEffect(useCallback(() => {
     void (async () => {
       const saved = await loadHost();
-      if (!saved) {
-        setHostState(null);
-        return;
-      }
+      // The saved sign-in shows at once; the server's check below only takes it away if it has ended.
+      known = saved;
+      setHostState(saved);
+      setLoaded(true);
+      if (!saved) return;
       const alive = await hostSession(saved.token);
       if (alive === false) {
         await setHost(null);
         return;
       }
       const next = alive?.name && alive.name !== saved.name ? { ...saved, name: alive.name } : saved;
-      if (next !== saved) await saveHost(next);
-      setHostState(next);
+      if (next !== saved) {
+        await saveHost(next);
+        known = next;
+        setHostState(next);
+      }
     })();
   }, [setHost]));
 
@@ -111,5 +121,5 @@ export function useHost() {
     await setHost(null);
   }
 
-  return { host, setHost, busy, setBusy, error, setError, signIn, signInApple, signInPassword, signOut };
+  return { host, loaded, setHost, busy, setBusy, error, setError, signIn, signInApple, signInPassword, signOut };
 }
