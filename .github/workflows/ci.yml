@@ -31,6 +31,8 @@ jobs:
           cache-dependency-path: ${{ matrix.engine }}/package-lock.json
       - run: npm ci --no-audit --no-fund
       - run: npm run typecheck
+      # Only the engines that have rules tests define the script.
+      - run: npm test --if-present
 
   client:
     name: App (game layers, typecheck)

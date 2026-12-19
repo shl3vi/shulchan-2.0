@@ -5,7 +5,7 @@ import type { GameMove } from "../types.js";
 import { openingDice, playDice } from "./engine.js";
 import { moveInputs, type DiceAction } from "./schema.js";
 import { MAX_PLAYERS } from "./seats.js";
-import { diceOf, noteDiceWin, type DicePlay } from "./state.js";
+import { diceOf, diceRules, noteDiceWin, type DicePlay } from "./state.js";
 import { noteDice } from "./tally.js";
 
 type MoveMark = { previous: DicePlay | null; next: DicePlay; started: boolean };
@@ -30,7 +30,7 @@ const start: GameMove<object, MoveMark> = {
       throw new TableRefused("forbidden", "Only the table admin can restart a game in progress", REFUSAL.notAdmin);
     }
     const previous = state.play;
-    const next = await openingDice(diceLineup(table));
+    const next = await openingDice(diceLineup(table), diceRules(state));
     state.play = next;
     noteActivity(table, Date.now());
     return { previous, next, started: true };

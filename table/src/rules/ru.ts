@@ -1,4 +1,5 @@
 import type { Copy } from "./types.js";
+import { YATZY_VARIANTS } from "./yatzyVariants.js";
 
 export const ru: Copy = {
   ui: {
@@ -327,6 +328,8 @@ export const ru: Copy = {
       ],
       cta: "Открыть стол для Ятзи",
     },
+    "scandinavian-yatzy": YATZY_VARIANTS.ru.sc,
+    "maxi-yatzy": YATZY_VARIANTS.ru.maxi,
     "rummy-tiles": {
       name: "Румми",
       title: "Как играть в румми с фишками",

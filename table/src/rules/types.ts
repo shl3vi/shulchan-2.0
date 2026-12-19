@@ -7,8 +7,15 @@ export const LANGS = ["en", "he", "es", "ru", "ar"] as const;
 export type Lang = (typeof LANGS)[number];
 export const RTL: ReadonlySet<Lang> = new Set(["he", "ar"]);
 
-export const GAMES = ["backgammon", "poker", "yatzy", "rummy-tiles"] as const;
+export const GAMES = ["backgammon", "poker", "yatzy", "scandinavian-yatzy", "maxi-yatzy", "rummy-tiles"] as const;
 export type GameSlug = (typeof GAMES)[number];
+
+/** The Yatzy rule sets, one page each: North American at /rules/yatzy, then Scandinavian and Maxi Yatzy. */
+export const YATZY_PAGES = ["yatzy", "scandinavian-yatzy", "maxi-yatzy"] as const satisfies readonly GameSlug[];
+export type YatzyPage = (typeof YATZY_PAGES)[number];
+
+/** The links between the Yatzy pages: their label, and each rule set's short name. */
+export type YatzySwitch = { label: string; names: Record<YatzyPage, string> };
 
 /** When the rules were last checked against the engines. Shown to search engines as the page's date. */
 export const RULES_CHECKED = "2026-12-18";

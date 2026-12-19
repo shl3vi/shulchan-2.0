@@ -4,8 +4,8 @@ import { publishTable, readTable, withTable, type TableRecord } from "../../stor
 import type { GameDebug } from "../types.js";
 import { openingDice, playDice } from "./engine.js";
 import { diceLineup } from "./moves.js";
-import { moveInputs, type DiceAction, type DiceSettings } from "./schema.js";
-import { diceActor, diceOf, noteDiceWin } from "./state.js";
+import { DICE_RULES, moveInputs, type DiceAction, type DiceRules, type DiceSettings } from "./schema.js";
+import { diceActor, diceOf, diceRules, noteDiceWin } from "./state.js";
 
 const debugBody = z.discriminatedUnion("type", [
   moveInputs.start.extend({ type: z.literal("start") }),
@@ -26,6 +26,7 @@ async function state(table: TableRecord) {
       seat: player.seat,
       isAdmin: player.id === table.adminId,
     })),
+    rules: diceRules(dice),
     play: dice.play,
     log: dice.log,
   };
@@ -39,7 +40,7 @@ async function play(tableId: string, action: z.infer<typeof debugBody>) {
       const lineup = diceLineup(table);
       if (lineup.length === 0) throw new Error("Seat a player first");
       const previous = dice.play;
-      dice.play = await openingDice(lineup);
+      dice.play = await openingDice(lineup, diceRules(dice));
       if (previous) noteDiceWin(dice, previous, dice.play);
       return;
     }
@@ -57,7 +58,12 @@ export const diceDebug: GameDebug<DiceSettings> = {
   path: "dice",
   envPrefix: "DEBUG_DICE",
   label: "Dice debug",
-  settings: () => ({ settings: {} }),
+  // DEBUG_DICE_TABLE_RULES: na (the default), sc or maxi.
+  settings(read) {
+    const rules = read("RULES") ?? "na";
+    if (!(DICE_RULES as readonly string[]).includes(rules)) return { error: "DEBUG_DICE_TABLE_RULES must be na, sc or maxi." };
+    return { settings: { rules: rules as DiceRules } };
+  },
   page: dicePage,
   state,
   async repair(tableId) {
@@ -132,7 +138,13 @@ function dicePage() {
 <script>
   const base = location.pathname.replace(/\\/$/, "");
   const error = document.getElementById("error");
-  const CATS = ["ones","twos","threes","fours","fives","sixes","threeKind","fourKind","fullHouse","smallStraight","largeStraight","fiveKind","chance"];
+  const UPPER = ["ones","twos","threes","fours","fives","sixes"];
+  const LOWER = {
+    na: ["threeKind","fourKind","fullHouse","smallStraight","largeStraight","fiveKind","chance"],
+    sc: ["onePair","twoPairs","threeKind","fourKind","fullHouse","smallStraight","largeStraight","chance","fiveKind"],
+    maxi: ["onePair","twoPairs","threePairs","threeKind","fourKind","fiveKind","fullHouse","villa","tower","smallStraight","largeStraight","fullStraight","chance","sixKind"],
+  };
+  let CATS = UPPER.concat(LOWER.na);
   let state = null;
 
   function send(path, body) {
@@ -167,8 +179,10 @@ function dicePage() {
       }
       return false;
     };
-    const upper = CATS.indexOf(category);
-    if (upper < 6) return n[upper + 1] * (upper + 1);
+    const upper = UPPER.indexOf(category);
+    if (upper >= 0) return n[upper + 1] * (upper + 1);
+    // Only North American is worked out here; the engine scores every box.
+    if (state.rules !== "na") return "?";
     return { threeKind: most >= 3 ? sum : 0, fourKind: most >= 4 ? sum : 0, fullHouse: joker || (n.includes(3) && n.includes(2)) ? 25 : 0,
       smallStraight: joker || run(4) ? 30 : 0, largeStraight: joker || run(5) ? 40 : 0, fiveKind: most === 5 ? 50 : 0, chance: sum }[category];
   }
@@ -176,6 +190,7 @@ function dicePage() {
   function draw() {
     if (!state) return;
     const play = state.play;
+    CATS = UPPER.concat(LOWER[state.rules] || LOWER.na);
     const info = document.getElementById("info");
     info.textContent = "";
     info.append("Table ", Object.assign(document.createElement("code"), { textContent: state.id }));
@@ -204,7 +219,8 @@ function dicePage() {
     }
     document.getElementById("status").textContent = !play ? "no game" : play.phase === "over"
       ? "over · winners " + play.winners.map((id) => (play.players.find((p) => p.id === id) || {}).name).join(", ")
-      : current.name + " to play · rolls left " + play.rollsLeft;
+      : current.name + " to play · rolls left " + play.rollsLeft + (current.saved ? " · saved " + current.saved : "");
+    document.getElementById("status").prepend("rules " + state.rules + " · ");
     const tray = document.getElementById("tray");
     tray.textContent = "";
     const rolled = play && play.rollsLeft < 3;
@@ -213,7 +229,7 @@ function dicePage() {
       die.className = "die" + (rolled && play.held[index] ? " held" : "");
       die.textContent = rolled ? face : "·";
       die.onclick = () => {
-        if (!rolled || play.rollsLeft === 0) return;
+        if (!rolled || (play.rollsLeft === 0 && !(current && current.saved))) return;
         const held = play.held.map((value, at) => (at === index ? !value : value));
         send("/play", { type: "hold", held });
       };
@@ -258,11 +274,12 @@ function dicePage() {
       button.onclick = run;
       actions.append(button);
     }
-    if (current && play.rollsLeft > 0) action("Roll", () => send("/play", { type: "roll" }));
+    if (current && (play.rollsLeft > 0 || current.saved)) action(play.rollsLeft > 0 ? "Roll" : "Roll (saved)", () => send("/play", { type: "roll" }));
     if (current && rolled) {
       action("Score best", () => {
         const open = CATS.filter((category) => current.scores[category] === undefined);
-        const best = open.sort((a, b) => score(b, play.dice, current) - score(a, play.dice, current))[0];
+        const value = (category) => Number(score(category, play.dice, current)) || 0;
+        const best = open.sort((a, b) => value(b) - value(a))[0];
         send("/play", { type: "score", category: best });
       });
     }

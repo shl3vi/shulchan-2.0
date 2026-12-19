@@ -4,7 +4,7 @@ import { API_URL } from "@/game/api";
 import { locale } from "@/i18n";
 
 /** The game's rules page on the website, by the name in its address. */
-export type RulesPage = "backgammon" | "poker" | "yatzy" | "rummy-tiles";
+export type RulesPage = "backgammon" | "poker" | "yatzy" | "scandinavian-yatzy" | "maxi-yatzy" | "rummy-tiles";
 
 /** The rules page for this game, in the app's language: /rules/poker, /he/rules/poker. */
 export function rulesUrl(page: RulesPage) {

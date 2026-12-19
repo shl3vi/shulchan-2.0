@@ -48,7 +48,7 @@ export function DieFace({ face, size, tone = "ivory" }: { face: number; size: nu
 }
 
 /**
- * One of the five dice in the tray. It tumbles when `rollKey` changes and it is not kept,
+ * One of the dice in the tray. It tumbles when `rollKey` changes and it is not kept,
  * and lifts onto a gold rest when it is kept.
  */
 export function TrayDie({
@@ -62,7 +62,7 @@ export function TrayDie({
   onPress,
   onLanded,
 }: {
-  /** Its place in the tray, 0 to 4. */
+  /** Its place in the tray, from 0. */
   index: number;
   face: number;
   size: number;

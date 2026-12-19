@@ -1,4 +1,5 @@
 import type { Copy } from "./types.js";
+import { YATZY_VARIANTS } from "./yatzyVariants.js";
 
 export const es: Copy = {
   ui: {
@@ -327,6 +328,8 @@ export const es: Copy = {
       ],
       cta: "Abrir una mesa de Yatzy",
     },
+    "scandinavian-yatzy": YATZY_VARIANTS.es.sc,
+    "maxi-yatzy": YATZY_VARIANTS.es.maxi,
     "rummy-tiles": {
       name: "Rummy Tiles",
       title: "Cómo jugar al Rummy Tiles",

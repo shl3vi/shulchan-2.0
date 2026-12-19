@@ -1,6 +1,6 @@
 import { randomInt, timingSafeEqual } from "node:crypto";
 import express from "express";
-import { apply, IllegalAction, leave, newGame, present, type Action, type Game } from "./rules.js";
+import { apply, IllegalAction, leave, newGame, present, RULES, type Action, type Game, type Rules } from "./rules.js";
 
 const engineToken = process.env.ENGINE_TOKEN;
 if (!engineToken) throw new Error("ENGINE_TOKEN is required");
@@ -33,12 +33,18 @@ function isGame(value: unknown): value is Game {
 
 app.post("/games", (req, res) => {
   const players = req.body?.players;
-  if (!Array.isArray(players) || !players.every((player) => typeof player?.id === "string" && typeof player?.name === "string")) {
+  // A table service from before rule sets sends none: North American.
+  const rules: unknown = req.body?.rules ?? "na";
+  if (
+    !Array.isArray(players) ||
+    !players.every((player) => typeof player?.id === "string" && typeof player?.name === "string") ||
+    !(RULES as readonly unknown[]).includes(rules)
+  ) {
     res.status(400).json({ error: "Invalid request" });
     return;
   }
   try {
-    res.status(201).json(present(newGame(players)));
+    res.status(201).json(present(newGame(players, rules as Rules)));
   } catch (error) {
     refuse(res, error);
   }

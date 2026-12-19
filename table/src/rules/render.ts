@@ -1,6 +1,7 @@
 import { figure } from "./figures.js";
 import type { Block, Copy, GameCopy, GameSlug, Lang } from "./types.js";
-import { GAMES, LANGS, RTL, RULES_CHECKED } from "./types.js";
+import { GAMES, LANGS, RTL, RULES_CHECKED, YATZY_PAGES, type YatzyPage } from "./types.js";
+import { YATZY_VARIANTS } from "./yatzyVariants.js";
 
 export const ORIGIN = "https://loochka.com";
 
@@ -110,7 +111,7 @@ function head({ lang, title, description, game, type, ld }: Head) {
   <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@1,9..144,560&amp;family=Manrope:wght@400;500;600;700;800&amp;family=Syne:wght@700;800&amp;display=swap" rel="stylesheet">
   ${font ? `<link href="${font}" rel="stylesheet">` : ""}
   <link rel="stylesheet" href="/assets/site.css?v=7">
-  <link rel="stylesheet" href="/assets/rules.css?v=1">
+  <link rel="stylesheet" href="/assets/rules.css?v=2">
   <script src="/assets/site.js?v=3" defer></script>
   ${jsonLd(ld)}
 </head>`;
@@ -198,6 +199,18 @@ function crumbs(copy: Copy, lang: Lang, site: SiteText, game?: GameCopy) {
   const rules = game ? `<li><a href="${rulesPath(lang)}">${esc(copy.ui.rules)}</a></li>` : `<li aria-current="page">${esc(copy.ui.rules)}</li>`;
   const last = game ? `<li aria-current="page">${esc(game.name)}</li>` : "";
   return `<nav class="rules-crumbs" aria-label="${esc(site[lang]["nav.breadcrumb"]!)}"><ol>${home}${rules}${last}</ol></nav>`;
+}
+
+/** On a Yatzy page: links to the same page under the other rule sets. */
+function yatzySwitch(lang: Lang, slug: GameSlug) {
+  if (!(YATZY_PAGES as readonly string[]).includes(slug)) return "";
+  const { label, names } = YATZY_VARIANTS[lang].switch;
+  const links = YATZY_PAGES.map((page: YatzyPage) =>
+    page === slug
+      ? `<a href="${rulesPath(lang, page)}" aria-current="page">${esc(names[page])}</a>`
+      : `<a href="${rulesPath(lang, page)}">${esc(names[page])}</a>`,
+  ).join("");
+  return `<nav class="rules-switch" aria-label="${esc(label)}"><p>${esc(label)}</p><div>${links}</div></nav>`;
 }
 
 function breadcrumbLd(copy: Copy, lang: Lang, game?: GameSlug) {
@@ -292,6 +305,7 @@ export function gamePage(lang: Lang, slug: GameSlug, copy: Copy, site: SiteText)
   const getApp = sitePath(lang, "/", "#get");
   const main = `    <div class="wrap rules">
       ${crumbs(copy, lang, site, game)}
+      ${yatzySwitch(lang, slug)}
       <header class="rules-hero">
         <div class="rules-hero-text">
           <p class="eyebrow">${esc(copy.ui.eyebrow)} · ${esc(copy.ui.minRead.replace("{n}", String(minutes(game))))}</p>
@@ -345,6 +359,10 @@ const ICONS: Record<GameSlug, string> = {
   backgammon: `<svg viewBox="0 0 44 44" aria-hidden="true"><path d="M6 6h8l-4 18zM18 6h8l-4 18zM30 6h8l-4 18z" fill="#f3a66f"/><circle cx="12" cy="34" r="5" fill="#f7f2e8"/><circle cx="24" cy="34" r="5" fill="#a8b2ff"/></svg>`,
   poker: `<svg viewBox="0 0 44 44" aria-hidden="true"><rect x="6" y="8" width="20" height="28" rx="3" fill="#f7f2e8" transform="rotate(-10 16 22)"/><rect x="18" y="8" width="20" height="28" rx="3" fill="#fffaf0" stroke="#f3a66f" stroke-width="2"/><path d="M28 17c-3-4-8 0-4 4l4 4 4-4c4-4-1-8-4-4z" fill="#e4574d"/></svg>`,
   yatzy: `<svg viewBox="0 0 44 44" aria-hidden="true"><rect x="7" y="7" width="30" height="30" rx="8" fill="#f3a66f"/><circle cx="15" cy="15" r="2.6" fill="#1c120c"/><circle cx="22" cy="22" r="2.6" fill="#1c120c"/><circle cx="29" cy="29" r="2.6" fill="#1c120c"/></svg>`,
+  "scandinavian-yatzy": `<svg viewBox="0 0 44 44" aria-hidden="true"><rect x="4" y="11" width="22" height="22" rx="6" fill="#f3a66f"/><rect x="18" y="11" width="22" height="22" rx="6" fill="#f7f2e8" stroke="#15193a" stroke-width="2"/><circle cx="23.5" cy="16.5" r="2" fill="#1c120c"/><circle cx="29" cy="22" r="2" fill="#1c120c"/><circle cx="34.5" cy="27.5" r="2" fill="#1c120c"/></svg>`,
+  "maxi-yatzy": `<svg viewBox="0 0 44 44" aria-hidden="true"><rect x="7" y="7" width="30" height="30" rx="8" fill="#a8b2ff"/>${[15, 22, 29]
+    .flatMap((y) => [15, 29].map((x) => `<circle cx="${x}" cy="${y}" r="2.6" fill="#15193a"/>`))
+    .join("")}</svg>`,
   "rummy-tiles": `<svg viewBox="0 0 44 44" aria-hidden="true">${[0, 1, 2, 3]
     .map((i) => `<rect x="${4 + i * 10}" y="12" width="9" height="20" rx="2" fill="#fffaf0"/><text x="${8.5 + i * 10}" y="26" text-anchor="middle" font-family="Manrope,sans-serif" font-size="9" font-weight="800" fill="#2f6fd6">${4 + i}</text>`)
     .join("")}</svg>`,

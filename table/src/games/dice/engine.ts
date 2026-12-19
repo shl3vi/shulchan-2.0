@@ -1,6 +1,6 @@
 import { engineAnswers, enginePost } from "../../engines.js";
 import type { SeatPlayer } from "../../store.js";
-import type { DiceAction } from "./schema.js";
+import type { DiceAction, DiceRules } from "./schema.js";
 import type { DicePlay } from "./state.js";
 
 const diceUrl = process.env.DICE_ENGINE_URL ?? "http://127.0.0.1:4003";
@@ -9,9 +9,9 @@ export function diceEngineAnswers() {
   return engineAnswers(diceUrl);
 }
 
-/** A new game for these players, in seat order. */
-export function openingDice(players: Pick<SeatPlayer, "id" | "name">[]) {
-  return enginePost<DicePlay>(diceUrl, "/games", { players: players.map(({ id, name }) => ({ id, name })) });
+/** A new game for these players, in seat order, under the table's rules. */
+export function openingDice(players: Pick<SeatPlayer, "id" | "name">[], rules: DiceRules) {
+  return enginePost<DicePlay>(diceUrl, "/games", { players: players.map(({ id, name }) => ({ id, name })), rules });
 }
 
 /** The engine rolls the dice and checks the turn and every box. */

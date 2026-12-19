@@ -1,4 +1,5 @@
 import type { Copy } from "./types.js";
+import { YATZY_VARIANTS } from "./yatzyVariants.js";
 
 export const he: Copy = {
   ui: {
@@ -339,6 +340,8 @@ export const he: Copy = {
       ],
       cta: "לפתוח שולחן יאצי",
     },
+    "scandinavian-yatzy": YATZY_VARIANTS.he.sc,
+    "maxi-yatzy": YATZY_VARIANTS.he.maxi,
     "rummy-tiles": {
       name: "רמי",
       title: "איך משחקים רמי",

@@ -1,8 +1,8 @@
 import { useEffect, useEffectEvent, useRef, useState } from "react";
-import { ROLLS_PER_TURN, scoreFor, type Category, type Game, type Player } from "@rules/dice";
+import { diceCount, onSavedRoll, ROLLS_PER_TURN, scoreFor, type Category, type Game, type Player } from "@rules/dice";
 import { useGameSession } from "@/game/GameSession";
 import { totalOf } from "./card";
-import { diceView } from "./view";
+import { diceRulesOf, diceView } from "./view";
 
 /** Everything a player can ask for at a dice table. The engine checks each one. */
 export type DiceIntent =
@@ -19,7 +19,6 @@ export type DiceChange = {
   scored: { playerId: string; name: string; mine: boolean; category: Category; points: number } | null;
 };
 
-const NO_HOLD = [false, false, false, false, false];
 
 /**
  * The dice table without any drawing: the server's game, whose turn it is, the kept dice, the
@@ -33,8 +32,10 @@ export function useDice(onChange?: (change: DiceChange) => void) {
   const paused = state?.paused === true;
   const youId = state?.you?.id;
   const game: Game | null = view?.play ?? null;
+  const rules = diceRulesOf(view);
+  const noHold = Array.from({ length: diceCount(rules) }, () => false);
 
-  const [held, setHeld] = useState<boolean[]>(NO_HOLD);
+  const [held, setHeld] = useState<boolean[]>(noHold);
   const [rollSent, setRollSent] = useState(false);
   const [selected, setSelected] = useState<Category | null>(null);
   const seenLast = useRef("");
@@ -51,7 +52,7 @@ export function useDice(onChange?: (change: DiceChange) => void) {
   // What the server says, adopted as it arrives: the kept dice, the end of a pending roll, a score to call out.
   const adopt = useEffectEvent((next: Game | null) => {
     setRollSent(false);
-    setHeld(next?.held ?? NO_HOLD);
+    setHeld(next?.held ?? noHold);
     if (!next) return;
     const ended = seenPhase.current === "playing" && next.phase === "over";
     seenPhase.current = next.phase;
@@ -76,9 +77,11 @@ export function useDice(onChange?: (change: DiceChange) => void) {
     adopt(game);
   }, [game]);
 
+  /** Maxi Yatzy: this turn's three rolls are spent and the player has saved ones to go on with. */
+  const savedRoll = myTurn && onSavedRoll(game!, current);
   const canScoreNow = myTurn && rolled && !rollSent;
-  const canHold = myTurn && rolled && game!.rollsLeft > 0 && !rollSent;
-  const canRoll = myTurn && game!.rollsLeft > 0 && !rollSent && !(rolled && held.every(Boolean));
+  const canHold = myTurn && rolled && (game!.rollsLeft > 0 || savedRoll) && !rollSent;
+  const canRoll = myTurn && (game!.rollsLeft > 0 || savedRoll) && !rollSent && !(rolled && held.every(Boolean));
 
   function send(type: string, body: object = {}) {
     if (paused) return;
@@ -112,6 +115,8 @@ export function useDice(onChange?: (change: DiceChange) => void) {
   return {
     /** The table's snapshot has arrived. Before that there is nothing to draw. */
     ready: state != null && view != null,
+    /** The table's rules: North American, Scandinavian or Maxi Yatzy. */
+    rules,
     game,
     log: view?.log ?? [],
     youId,
@@ -127,9 +132,12 @@ export function useDice(onChange?: (change: DiceChange) => void) {
     selected,
     select: setSelected,
     /** What the picked box scores with these dice. */
-    selectedPoints: selected && game && current ? scoreFor(selected, game.dice, current) : 0,
+    selectedPoints: selected && game && current ? scoreFor(selected, game.dice, current, rules) : 0,
     canRoll,
     canHold,
+    /** Rolls this player saved in earlier turns (Maxi Yatzy), and whether the next roll spends one. */
+    saved: current?.saved ?? 0,
+    savedRoll,
     /** This player may score a box now. A screen adds whether that card is on show. */
     canScoreNow,
     /** The players in the game, or the seated players before one starts. */
@@ -137,7 +145,7 @@ export function useDice(onChange?: (change: DiceChange) => void) {
     /** Seated players who are not in the game. */
     watchers: (state?.players ?? []).filter((player) => !lineup.some((entry) => entry.id === player.id)),
     /** Everyone in the game, highest total first, once it is over. */
-    ranking: over ? [...game!.players].sort((a, b) => totalOf(b) - totalOf(a)) : [],
+    ranking: over ? [...game!.players].sort((a, b) => totalOf(b, rules) - totalOf(a, rules)) : [],
     dispatch,
     /** The table around the game: seats, pause, idle closing, errors, leaving. */
     table: {

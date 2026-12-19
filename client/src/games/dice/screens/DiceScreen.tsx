@@ -9,10 +9,11 @@ import { SeatSafety } from "@/game/SeatSafety";
 import { TableHold } from "@/game/TableHold";
 import { playSfx } from "@/game/sfx";
 import type { Credentials, PublicPlayer } from "@/game/types";
-import { isFiveKind, ROLLS_PER_TURN, totalOf, type Category, type DicePlayer } from "@/games/dice/model/card";
+import { diceCount, isAllSame, ROLLS_PER_TURN, totalOf, upperBonus, type Category, type DicePlayer, type DiceRules } from "@/games/dice/model/card";
 import { DICE_ERRORS } from "@/games/dice/model/errors";
 import { useDice, type DiceChange } from "@/games/dice/model/useDice";
 import { DieFace, TAG_BELOW, TrayDie } from "@/games/dice/screens/Die";
+import { boxLabel } from "@/games/dice/screens/labels";
 import { Scorecard } from "@/games/dice/screens/Scorecard";
 import { t, type MessageKey } from "@/i18n";
 import { SeatVideo } from "@/media/SeatVideo";
@@ -23,27 +24,19 @@ import { SeatStrip, stripSize, type StripSeat } from "@/table/SeatStrip";
 import { tableStyles } from "@/table/tableStyles";
 import { useBlockedVideo } from "@/table/useBlockedVideo";
 import { ConfirmDialog } from "@/ui/ConfirmDialog";
-import { openRules } from "@/table/openRules";
+import { openRules, type RulesPage } from "@/table/openRules";
 
 type VideoTrackLike = Parameters<typeof SeatVideo>[0]["track"];
 
-const BOX_LABEL: Record<Category, MessageKey> = {
-  ones: "dcOnes",
-  twos: "dcTwos",
-  threes: "dcThrees",
-  fours: "dcFours",
-  fives: "dcFives",
-  sixes: "dcSixes",
-  threeKind: "dcThreeKind",
-  fourKind: "dcFourKind",
-  fullHouse: "dcFullHouse",
-  smallStraight: "dcSmallStraight",
-  largeStraight: "dcLargeStraight",
-  fiveKind: "dcFiveKind",
-  chance: "dcChance",
-};
+/** Each rule set's page on the website, opened from the table menu. */
+const RULES_PAGE: Record<DiceRules, RulesPage> = { na: "yatzy", sc: "scandinavian-yatzy", maxi: "maxi-yatzy" };
 
-const STRIP_FACES = [6, 6, 6, 6, 6];
+/** What the lobby says about each rule set. */
+const LOBBY: Record<DiceRules, { title: MessageKey; pill: MessageKey | null; text: MessageKey; facts: [MessageKey, MessageKey, MessageKey] }> = {
+  na: { title: "diceTable", pill: null, text: "dcLobbyText", facts: ["dcFact1", "dcFact2", "dcFact3"] },
+  sc: { title: "diceTable", pill: "dcRulesSc", text: "dcLobbyText", facts: ["dcFact1", "dcFact2Sc", "dcFact3Sc"] },
+  maxi: { title: "dcMaxiTitle", pill: "dcSixDice", text: "dcLobbyTextMaxi", facts: ["dcFact1Maxi", "dcFact2Maxi", "dcFact3Maxi"] },
+};
 
 /** The video tiles along the top, one per player in the game, or per seated player before it starts. */
 function diceSeats({
@@ -56,6 +49,7 @@ function diceSeats({
   currentId,
   viewedId,
   winners,
+  rules,
   onPick,
   onSeat,
 }: {
@@ -68,6 +62,7 @@ function diceSeats({
   currentId?: string;
   viewedId?: string;
   winners: string[];
+  rules: DiceRules;
   onPick: (id: string) => void;
   onSeat: (player: PublicPlayer) => void;
 }): StripSeat[] {
@@ -79,7 +74,7 @@ function diceSeats({
       label: player.id === youId ? t("dcYou") : player.name,
       initialOf: player.name,
       video: track ? <SeatVideo track={track} closing={closing.has(player.id)} /> : undefined,
-      badge: started ? String(totalOf(player)) : undefined,
+      badge: started ? String(totalOf(player, rules)) : undefined,
       active: currentId === player.id,
       chosen: viewedId === player.id,
       winner: winners.includes(player.id),
@@ -112,12 +107,18 @@ function Burst({ text, burstKey }: { text: string; burstKey: number }) {
   );
 }
 
-function RollPips({ left }: { left: number }) {
+/** The turn's rolls as three dots, and in Maxi Yatzy the player's saved rolls as a dark chip beside them. */
+function RollPips({ left, saved }: { left: number; saved: number }) {
   return (
     <View style={styles.pips}>
       {Array.from({ length: ROLLS_PER_TURN }, (_, index) => (
         <View key={index} style={[styles.rollPip, index < left ? styles.rollPipOn : null]} />
       ))}
+      {saved > 0 ? (
+        <View style={styles.savedChip} accessibilityLabel={t("dcSavedRolls", { n: saved })}>
+          <Text style={styles.savedText}>+{saved}</Text>
+        </View>
+      ) : null}
     </View>
   );
 }
@@ -159,6 +160,8 @@ export function DiceScreen({ credentials }: { credentials: Credentials }) {
   // The scroll area's height and the scorecard's, measured, so the players and the tray can shrink to fit above the card.
   const [fit, setFit] = useState({ viewport: 0, card: 0 });
   const showTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // The rules, for the call-out that runs from the model's change report.
+  const rulesRef = useRef<DiceRules>("na");
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // Applause, the chip sound and the call-out follow what the model reports. The model plays nothing itself.
@@ -167,7 +170,7 @@ export function DiceScreen({ credentials }: { credentials: Credentials }) {
     const last = change.scored;
     if (!last) return;
     setShowing({ playerId: last.playerId, category: last.category });
-    setToast(`${last.mine ? t("dcYou") : last.name} +${last.points} · ${t(BOX_LABEL[last.category])}`);
+    setToast(`${last.mine ? t("dcYou") : last.name} +${last.points} · ${t(boxLabel(last.category, rulesRef.current))}`);
     playSfx("chip");
     if (showTimer.current) clearTimeout(showTimer.current);
     showTimer.current = setTimeout(() => setShowing(null), 1700);
@@ -176,7 +179,11 @@ export function DiceScreen({ credentials }: { credentials: Credentials }) {
   }
 
   const m = useDice(onChange);
-  const { game, youId, current, myTurn, inGame, rolled, over, turnKey, held, selected, lineup, watchers, ranking, canHold, canRoll, selectedPoints } = m;
+  const { game, rules, youId, current, myTurn, inGame, rolled, over, turnKey, held, selected, lineup, watchers, ranking, canHold, canRoll, selectedPoints } = m;
+  useEffect(() => {
+    rulesRef.current = rules;
+  }, [rules]);
+  const dice = diceCount(rules);
   const setSelected = m.select;
   const { paused, isAdmin, error, errorCode } = m.table;
   const onPause = m.table.setPaused;
@@ -209,6 +216,7 @@ export function DiceScreen({ credentials }: { credentials: Credentials }) {
     currentId: current?.id,
     viewedId: game ? viewed?.id : undefined,
     winners: over ? game!.winners : [],
+    rules,
     onPick: (id) => setPinned({ id, turn: turnKey }),
     onSeat: setSeatSheet,
   });
@@ -218,7 +226,9 @@ export function DiceScreen({ credentials }: { credentials: Credentials }) {
   const stripWidth = Math.min(width, 520) - 32;
   const stripNatural = stripSize(seats.length, stripWidth, STRIP_MAX).height;
   let stripCap = stripNatural;
-  let traySize = Math.min(DIE_MAX, Math.floor((Math.min(width, 520) - 32 - 28 - 4 * 12) / 5));
+  // Five dice keep at least 12 between them; six, 8, so they still fit a narrow phone at 43 or more.
+  const trayGap = dice > 5 ? 8 : 12;
+  let traySize = Math.min(DIE_MAX, Math.floor((Math.min(width, 520) - 32 - 28 - (dice - 1) * trayGap) / dice));
   if (game && !over && fit.viewport > 0 && fit.card > 0) {
     const watchersLine = watchers.length > 0 ? WATCHERS_LINE + GAP : 0;
     const room = fit.viewport - (insets.top + TOP_ROOM) - CONTENT_BOTTOM - fit.card - (STATUS_SLOT - 2) - 3 * GAP - watchersLine - FIT_SPARE;
@@ -229,7 +239,7 @@ export function DiceScreen({ credentials }: { credentials: Credentials }) {
       stripCap = stripNatural - cut;
       short -= cut;
     }
-    if (short > 0) traySize = Math.max(DIE_MIN, traySize - short);
+    if (short > 0) traySize = Math.max(Math.min(DIE_MIN, traySize), traySize - short);
   }
 
   function onLeave() {
@@ -254,7 +264,7 @@ export function DiceScreen({ credentials }: { credentials: Credentials }) {
   }
 
   function onLanded() {
-    if (game && isFiveKind(game.dice) && game.rollsLeft < ROLLS_PER_TURN) setBurst((value) => value + 1);
+    if (game && isAllSame(game.dice) && game.rollsLeft < ROLLS_PER_TURN) setBurst((value) => value + 1);
   }
 
   function share() {
@@ -269,7 +279,7 @@ export function DiceScreen({ credentials }: { credentials: Credentials }) {
   let status = "";
   if (!game || over) status = "";
   else if (!inGame) status = t("dcWatching");
-  else if (myTurn) status = !rolled ? t("dcRollFirst") : game.rollsLeft === 0 ? t("dcPickBox") : t("dcKeepHint");
+  else if (myTurn) status = !rolled ? t("dcRollFirst") : m.savedRoll ? t("dcPickOrSaved") : game.rollsLeft === 0 ? t("dcPickBox") : t("dcKeepHint");
   else if (current) status = t("dcTheirTurn", { name: current.name });
 
   let action: ReactNode = null;
@@ -303,9 +313,9 @@ export function DiceScreen({ credentials }: { credentials: Credentials }) {
       >
         <Ionicons name="cube" size={20} color={canRoll ? "#1c1917" : "#5b5d70"} />
         <Text style={[styles.primaryText, !canRoll ? styles.primaryTextOff : null]}>
-          {game.rollsLeft === 0 ? t("dcPickBox") : t("dcRoll")}
+          {game.rollsLeft === 0 && !m.savedRoll ? t("dcPickBox") : t("dcRoll")}
         </Text>
-        <RollPips left={game.rollsLeft} />
+        <RollPips left={game.rollsLeft} saved={rules === "maxi" ? m.saved : 0} />
       </Pressable>
     );
   }
@@ -340,17 +350,27 @@ export function DiceScreen({ credentials }: { credentials: Credentials }) {
                     <Ionicons name="trophy" size={30} color="#f6d36b" />
                     <Text style={styles.podiumTitle}>
                       {game.winners.length > 1
-                        ? t("dcTie", { points: totalOf(ranking[0]) })
+                        ? t("dcTie", { points: totalOf(ranking[0], rules) })
                         : ranking[0]?.id === youId
-                          ? t("dcYouWin", { points: totalOf(ranking[0]) })
-                          : t("dcWins", { name: ranking[0]?.name ?? "", points: totalOf(ranking[0]) })}
+                          ? t("dcYouWin", { points: totalOf(ranking[0], rules) })
+                          : t("dcWins", { name: ranking[0]?.name ?? "", points: totalOf(ranking[0], rules) })}
                     </Text>
+                    {rules !== "na" ? (
+                      <Text style={styles.podiumSub}>
+                        {`${t(rules === "maxi" ? "dcGameMaxi" : "dcGameSc")} · ${t("dcRounds", { n: rules === "maxi" ? 20 : 15 })}`}
+                      </Text>
+                    ) : null}
                     <View style={styles.podiumList}>
                       {ranking.map((player, index) => (
                         <View key={player.id} style={styles.podiumRow}>
                           <Text style={styles.podiumPlace}>{index + 1}</Text>
                           <Text style={styles.podiumName} numberOfLines={1}>{player.id === youId ? t("dcYou") : player.name}</Text>
-                          <Text style={styles.podiumTotal}>{totalOf(player)}</Text>
+                          {rules !== "na" && upperBonus(player, rules) > 0 ? (
+                            <View style={styles.podiumBonus}>
+                              <Text style={styles.podiumBonusText}>+{upperBonus(player, rules)}</Text>
+                            </View>
+                          ) : null}
+                          <Text style={styles.podiumTotal}>{totalOf(player, rules)}</Text>
                         </View>
                       ))}
                     </View>
@@ -373,7 +393,7 @@ export function DiceScreen({ credentials }: { credentials: Credentials }) {
                         />
                       ))}
                     </View>
-                    <Burst text={t("dcFiveCall")} burstKey={burst} />
+                    <Burst text={t(rules === "maxi" ? "dcMaxiCall" : "dcFiveCall")} burstKey={burst} />
                   </>
                 )}
               </View>
@@ -402,6 +422,7 @@ export function DiceScreen({ credentials }: { credentials: Credentials }) {
                   <Scorecard
                     player={viewed}
                     dice={game.dice}
+                    rules={rules}
                     preview={preview}
                     selectable={canScore}
                     selected={canScore ? selected : null}
@@ -414,16 +435,24 @@ export function DiceScreen({ credentials }: { credentials: Credentials }) {
           ) : (
             <View style={styles.lobby}>
               <View style={styles.lobbyDice}>
-                {STRIP_FACES.map((face, index) => (
-                  <View key={index} style={{ transform: [{ rotate: `${(index - 2) * 7}deg` }, { translateY: Math.abs(index - 2) * 4 }] }}>
-                    <DieFace face={face} size={44} />
-                  </View>
-                ))}
+                {Array.from({ length: dice }, (_, index) => {
+                  const from = index - (dice - 1) / 2;
+                  return (
+                    <View key={index} style={{ transform: [{ rotate: `${from * 7}deg` }, { translateY: Math.abs(from) * 4 }] }}>
+                      <DieFace face={6} size={dice > 5 ? 40 : 44} />
+                    </View>
+                  );
+                })}
               </View>
-              <Text style={styles.lobbyTitle}>{t("diceTable")}</Text>
-              <Text style={styles.lobbyText}>{t("dcLobbyText")}</Text>
+              <Text style={styles.lobbyTitle}>{t(LOBBY[rules].title)}</Text>
+              {LOBBY[rules].pill ? (
+                <View style={styles.lobbyPill}>
+                  <Text style={styles.lobbyPillText}>{t(LOBBY[rules].pill!)}</Text>
+                </View>
+              ) : null}
+              <Text style={styles.lobbyText}>{t(LOBBY[rules].text)}</Text>
               <View style={styles.lobbyFacts}>
-                {(["dcFact1", "dcFact2", "dcFact3"] as const).map((key) => (
+                {LOBBY[rules].facts.map((key) => (
                   <View key={key} style={styles.fact}>
                     <Ionicons name="sparkles" size={14} color="#f6d36b" />
                     <Text style={styles.factText}>{t(key)}</Text>
@@ -460,7 +489,7 @@ export function DiceScreen({ credentials }: { credentials: Credentials }) {
             items={[
               { label: t("inviteFriend"), icon: "invite", onPress: share },
               { label: t("tableInfo"), icon: "info", onPress: () => setMenuSheet("info") },
-              { label: t("rules"), icon: "rules", onPress: () => openRules("yatzy") },
+              { label: t("rules"), icon: "rules", onPress: () => openRules(RULES_PAGE[rules]) },
               { label: t("winLog"), icon: "stats", onPress: () => setMenuSheet("log") },
               ...(isAdmin
                 ? [
@@ -640,6 +669,9 @@ const styles = {
     },
     podium: { alignItems: "center", gap: 8, paddingBottom: 6 },
     podiumTitle: { color: "#f7f7fc", fontSize: 20, fontWeight: "900", textAlign: "center" },
+    podiumSub: { color: "#a6dcc6", fontSize: 12, fontWeight: "800", letterSpacing: 1, textTransform: "uppercase", marginTop: -4 },
+    podiumBonus: { paddingHorizontal: 6, paddingVertical: 1, borderRadius: 8, backgroundColor: "rgba(134,227,196,0.18)" },
+    podiumBonusText: { color: "#86e3c4", fontSize: 11, fontWeight: "900", fontVariant: ["tabular-nums"] },
     podiumList: { alignSelf: "stretch", gap: 4 },
     podiumRow: { flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 12, paddingVertical: 5, borderRadius: 10, backgroundColor: "rgba(0,0,0,0.22)" },
     podiumPlace: { color: "#f6d36b", fontWeight: "900", width: 16, textAlign: "center" },
@@ -664,6 +696,16 @@ const styles = {
     },
     lobbyDice: { flexDirection: "row", gap: 6, marginBottom: 6 },
     lobbyTitle: { color: "#f7f7fc", fontSize: 26, fontWeight: "900" },
+    lobbyPill: {
+      marginTop: -6,
+      paddingHorizontal: 12,
+      paddingVertical: 4,
+      borderRadius: 12,
+      backgroundColor: "rgba(168, 178, 255, 0.14)",
+      borderWidth: 1,
+      borderColor: "rgba(168, 178, 255, 0.35)",
+    },
+    lobbyPillText: { color: "#c8ceff", fontSize: 12, fontWeight: "900", letterSpacing: 0.8, textTransform: "uppercase" },
     lobbyText: { color: "#a6a8c8", fontSize: 15, textAlign: "center", lineHeight: 21 },
     lobbyFacts: { alignSelf: "stretch", gap: 8, marginTop: 4 },
     fact: { flexDirection: "row", alignItems: "center", gap: 8 },
@@ -717,7 +759,9 @@ const styles = {
       borderWidth: 1,
       borderColor: "rgba(168,178,255,0.35)",
     },
-    pips: { flexDirection: "row", gap: 4 },
+    pips: { flexDirection: "row", alignItems: "center", gap: 4 },
+    savedChip: { marginLeft: 4, paddingHorizontal: 6, paddingVertical: 1, borderRadius: 8, backgroundColor: "#1c1917" },
+    savedText: { color: "#f6d36b", fontSize: 12, fontWeight: "900", fontVariant: ["tabular-nums"] },
     rollPip: { width: 8, height: 8, borderRadius: 4, backgroundColor: "rgba(28,25,23,0.22)" },
     rollPipOn: { backgroundColor: "#1c1917" },
     toast: {

@@ -1,7 +1,10 @@
 import type { TableRecord } from "../../store.js";
+import type { DiceRules } from "./schema.js";
 
 /** The engine's game, as far as the table needs to read it. */
 export type DicePlay = {
+  /** Absent on games from before rule sets: North American. */
+  rules?: DiceRules;
   phase: "playing" | "over";
   turn: number;
   rolls: number;
@@ -18,6 +21,8 @@ export type DiceWin = {
 /** The dice game's part of the table record, at `table.game`. */
 export type DiceState = {
   kind: "dice";
+  /** The rules every game at this table plays, chosen when it opened. Absent on older tables: North American. */
+  rules?: DiceRules;
   /** The engine's game, or null before the first game is started. */
   play: DicePlay | null;
   /** Finished games, newest last, at most 40. */
@@ -27,6 +32,10 @@ export type DiceState = {
 export function diceOf(table: TableRecord): DiceState {
   if (table.game.kind !== "dice") throw new Error("This table is not dice");
   return table.game as DiceState;
+}
+
+export function diceRules(state: DiceState): DiceRules {
+  return state.rules ?? "na";
 }
 
 /** The player whose turn it is, or undefined when no game is under way. */

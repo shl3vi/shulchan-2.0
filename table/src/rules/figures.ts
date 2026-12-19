@@ -8,7 +8,11 @@ export function figure(game: GameSlug): string {
     case "poker":
       return cards();
     case "yatzy":
-      return dice();
+      return dice([2, 3, 4, 5, 6]);
+    case "scandinavian-yatzy":
+      return dice([1, 2, 3, 4, 5]);
+    case "maxi-yatzy":
+      return dice([1, 2, 3, 4, 5, 6]);
     case "rummy-tiles":
       return tiles();
   }
@@ -64,8 +68,10 @@ function cards() {
 }
 
 /** Five dice, two to six: a large straight. */
-function dice() {
+/** A row of dice, as each page's caption describes them. */
+function dice(faces: number[]) {
   const pips: Record<number, [number, number][]> = {
+    1: [[0.5, 0.5]],
     2: [[0.27, 0.27], [0.73, 0.73]],
     3: [[0.27, 0.27], [0.5, 0.5], [0.73, 0.73]],
     4: [[0.27, 0.27], [0.73, 0.27], [0.27, 0.73], [0.73, 0.73]],
@@ -73,12 +79,16 @@ function dice() {
     6: [[0.27, 0.25], [0.73, 0.25], [0.27, 0.5], [0.73, 0.5], [0.27, 0.75], [0.73, 0.75]],
   };
   let s = `<rect width="440" height="300" rx="22" fill="#15193a"/>`;
-  [2, 3, 4, 5, 6].forEach((face, i) => {
-    const size = 66;
-    const x = 26 + i * 80;
-    const y = 117 + (i % 2 === 0 ? -14 : 14);
-    s += `<g transform="rotate(${(i - 2) * 4} ${x + size / 2} ${y + size / 2})"><rect x="${x}" y="${y}" width="${size}" height="${size}" rx="14" fill="#f3a66f"/>`;
-    for (const [px, py] of pips[face]!) s += `<circle cx="${x + px * size}" cy="${y + py * size}" r="6" fill="#1c120c"/>`;
+  // Five dice as they always were; six a little smaller, so the row keeps its margins.
+  const size = faces.length > 5 ? 56 : 66;
+  const step = faces.length > 5 ? 66 : 80;
+  const left = (440 - (step * (faces.length - 1) + size)) / 2;
+  const middle = (faces.length - 1) / 2;
+  faces.forEach((face, i) => {
+    const x = left + i * step;
+    const y = 150 - size / 2 + (i % 2 === 0 ? -14 : 14);
+    s += `<g transform="rotate(${(i - middle) * 4} ${x + size / 2} ${y + size / 2})"><rect x="${x}" y="${y}" width="${size}" height="${size}" rx="${size * 0.21}" fill="#f3a66f"/>`;
+    for (const [px, py] of pips[face]!) s += `<circle cx="${x + px * size}" cy="${y + py * size}" r="${size * 0.09}" fill="#1c120c"/>`;
     s += "</g>";
   });
   return svg(440, 300, s);

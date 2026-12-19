@@ -3,18 +3,16 @@ import { defineGame, type GameModule } from "../types.js";
 import { diceDebug } from "./debug.js";
 import { diceEngineAnswers, leaveDice } from "./engine.js";
 import { diceMoves } from "./moves.js";
-import { openBody, type DiceSettings } from "./schema.js";
+import { readDiceSettings, type DiceSettings } from "./schema.js";
 import { chooseSeat, SEATS } from "./seats.js";
-import { diceActor, diceOf, noteDiceWin, type DiceState } from "./state.js";
+import { diceActor, diceOf, diceRules, noteDiceWin, type DiceState } from "./state.js";
 import { diceEngineCode } from "./refusals.js";
 
 export const dice: GameModule<DiceSettings> = defineGame<DiceSettings>({
   seats: { max: SEATS },
-  settings(body) {
-    return openBody.safeParse(body).success ? { settings: {} } : { error: "Invalid request" };
-  },
-  async open() {
-    const state: DiceState = { kind: "dice", play: null, log: [] };
+  settings: readDiceSettings,
+  async open(settings) {
+    const state: DiceState = { kind: "dice", rules: settings.rules, play: null, log: [] };
     return state;
   },
   chooseSeat,
@@ -38,7 +36,7 @@ export const dice: GameModule<DiceSettings> = defineGame<DiceSettings>({
       phase: !state.play ? "waiting" : state.play.phase === "over" ? "over" : "playing",
       toAct: actor ? [actor] : [],
     };
-    return { status, game: { kind: "dice" as const, play: state.play, log: state.log } };
+    return { status, game: { kind: "dice" as const, rules: diceRules(state), play: state.play, log: state.log } };
   },
   moves: diceMoves,
   engineCode: diceEngineCode,

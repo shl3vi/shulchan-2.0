@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Animated, Pressable, StyleSheet, Text, View } from "react-native";
 import { DieFace } from "@/games/dice/screens/Die";
+import { boxLabel, topBox } from "@/games/dice/screens/labels";
 import {
   bestBox,
   LOWER,
@@ -8,31 +9,12 @@ import {
   totalOf,
   UPPER,
   UPPER_BONUS,
-  UPPER_BONUS_AT,
   upperTotal,
   type Category,
   type DicePlayer,
+  type DiceRules,
 } from "@/games/dice/model/card";
-import { t, type MessageKey } from "@/i18n";
-
-const LABEL: Record<(typeof LOWER)[number], MessageKey> = {
-  threeKind: "dcThreeKind",
-  fourKind: "dcFourKind",
-  fullHouse: "dcFullHouse",
-  smallStraight: "dcSmallStraight",
-  largeStraight: "dcLargeStraight",
-  fiveKind: "dcFiveKind",
-  chance: "dcChance",
-};
-
-const UPPER_LABEL: Record<(typeof UPPER)[number], MessageKey> = {
-  ones: "dcOnes",
-  twos: "dcTwos",
-  threes: "dcThrees",
-  fours: "dcFours",
-  fives: "dcFives",
-  sixes: "dcSixes",
-};
+import { t } from "@/i18n";
 
 /** A box that was just scored glows once, so everyone at the table sees where the points went. */
 function useFlash(active: boolean) {
@@ -49,6 +31,9 @@ function Box({
   category,
   player,
   dice,
+  rules,
+  stack = false,
+  rowHeight = ROW,
   preview,
   selectable,
   selected,
@@ -60,6 +45,10 @@ function Box({
   category: Category;
   player: DicePlayer;
   dice: number[];
+  rules: DiceRules;
+  /** The label above the cell, for the row of six number boxes. Otherwise beside it. */
+  stack?: boolean;
+  rowHeight?: number;
   preview: boolean;
   selectable: boolean;
   selected: boolean;
@@ -70,7 +59,7 @@ function Box({
 }) {
   const scored = player.scores[category];
   const open = scored === undefined;
-  const points = open && preview ? scoreFor(category, dice, player) : null;
+  const points = open && preview ? scoreFor(category, dice, player, rules) : null;
   const glow = useFlash(flash);
   const background = glow.interpolate({ inputRange: [0, 1], outputRange: ["rgba(246,211,107,0)", "rgba(246,211,107,0.42)"] });
   return (
@@ -79,13 +68,14 @@ function Box({
       onPress={() => onSelect(category)}
       accessibilityRole="button"
       accessibilityState={{ selected, disabled: !selectable || !open }}
-      style={({ pressed }) => [styles.row, pressed && selectable && open ? styles.rowPressed : null]}
+      style={({ pressed }) => [stack ? styles.stack : [styles.row, { height: rowHeight }], pressed && selectable && open ? styles.rowPressed : null]}
     >
       <Animated.View style={[styles.rowGlow, { backgroundColor: background }]} pointerEvents="none" />
-      <View style={styles.rowLabel}>{children}</View>
+      {stack ? children : <View style={styles.rowLabel}>{children}</View>}
       <View
         style={[
           styles.cell,
+          stack ? styles.cellStack : { height: rowHeight - 5 },
           open ? styles.cellOpen : styles.cellDone,
           points != null ? styles.cellPreview : null,
           suggested && !selected ? styles.cellSuggested : null,
@@ -115,6 +105,7 @@ function Box({
 export function Scorecard({
   player,
   dice,
+  rules,
   preview,
   selectable,
   selected,
@@ -123,6 +114,7 @@ export function Scorecard({
 }: {
   player: DicePlayer;
   dice: number[];
+  rules: DiceRules;
   preview: boolean;
   selectable: boolean;
   selected: Category | null;
@@ -130,9 +122,73 @@ export function Scorecard({
   onSelect: (category: Category) => void;
 }) {
   const upper = upperTotal(player);
-  const bonusEarned = upper >= UPPER_BONUS_AT;
-  const suggestion = preview && selectable ? bestBox(player, dice) : null;
-  const shared = { player, dice, preview, selectable, onSelect };
+  const bonus = UPPER_BONUS[rules];
+  const bonusEarned = upper >= bonus.at;
+  const suggestion = preview && selectable ? bestBox(player, dice, rules) : null;
+  const shared = { player, dice, rules, preview, selectable, onSelect };
+  const bonusValue = bonusEarned ? `+${bonus.points}` : `${upper}/${bonus.at}`;
+  const meterWidth = `${Math.min(100, (upper / bonus.at) * 100)}%` as const;
+  const total = (
+    <View style={styles.totalRow}>
+      <Text style={styles.totalLabel}>{t("dcTotal")}</Text>
+      <Text style={styles.totalValue}>{totalOf(player, rules)}</Text>
+    </View>
+  );
+  const box = (category: Category, rowHeight: number) => (
+    <Box
+      key={category}
+      category={category}
+      rowHeight={rowHeight}
+      selected={selected === category}
+      suggested={suggestion === category}
+      flash={flashCategory === category}
+      {...shared}
+    >
+      <Text style={[styles.lowerLabel, category === topBox(rules) ? styles.fiveLabel : null]} numberOfLines={1}>
+        {t(boxLabel(category, rules, true))}
+      </Text>
+    </Box>
+  );
+
+  if (rules !== "na") {
+    // Scandinavian (15 boxes) and Maxi Yatzy (20): the six number boxes run across the top, so the
+    // card is barely taller than the 13-box one. Maxi's rows are a little shorter to fit its 20.
+    const lower = LOWER[rules];
+    const split = Math.ceil(lower.length / 2);
+    const rowHeight = rules === "maxi" ? 25 : ROW;
+    return (
+      <View style={styles.card}>
+        <View style={styles.band}>
+          {UPPER.map((category, index) => (
+            <Box
+              key={category}
+              category={category}
+              stack
+              selected={selected === category}
+              suggested={suggestion === category}
+              flash={flashCategory === category}
+              {...shared}
+            >
+              <DieFace face={index + 1} size={18} />
+            </Box>
+          ))}
+        </View>
+        <View style={styles.bonusLine}>
+          <Text style={styles.bonusLabel}>{t("dcBonus")}</Text>
+          <View style={[styles.meter, styles.meterFlex]}>
+            <View style={[styles.meterFill, { width: meterWidth }, bonusEarned ? styles.meterFull : null]} />
+          </View>
+          <Text style={[styles.bonusValue, bonusEarned ? styles.bonusValueOn : null]}>{bonusValue}</Text>
+        </View>
+        <View style={styles.columns}>
+          <View style={styles.half}>{lower.slice(0, split).map((category) => box(category, rowHeight))}</View>
+          <View style={styles.half}>{lower.slice(split).map((category) => box(category, rowHeight))}</View>
+        </View>
+        {total}
+      </View>
+    );
+  }
+
   return (
     <View style={styles.card}>
       <View style={styles.columns}>
@@ -147,36 +203,21 @@ export function Scorecard({
               {...shared}
             >
               <DieFace face={index + 1} size={20} />
-              <Text style={styles.upperLabel} numberOfLines={1}>{t(UPPER_LABEL[category])}</Text>
+              <Text style={styles.upperLabel} numberOfLines={1}>{t(boxLabel(category, rules))}</Text>
             </Box>
           ))}
           <View style={styles.bonus}>
             <View style={styles.bonusTop}>
               <Text style={styles.bonusLabel}>{t("dcBonus")}</Text>
-              <Text style={[styles.bonusValue, bonusEarned ? styles.bonusValueOn : null]}>
-                {bonusEarned ? `+${UPPER_BONUS}` : `${upper}/${UPPER_BONUS_AT}`}
-              </Text>
+              <Text style={[styles.bonusValue, bonusEarned ? styles.bonusValueOn : null]}>{bonusValue}</Text>
             </View>
             <View style={styles.meter}>
-              <View style={[styles.meterFill, { width: `${Math.min(100, (upper / UPPER_BONUS_AT) * 100)}%` }, bonusEarned ? styles.meterFull : null]} />
+              <View style={[styles.meterFill, { width: meterWidth }, bonusEarned ? styles.meterFull : null]} />
             </View>
           </View>
         </View>
         <View style={styles.lower}>
-          {LOWER.map((category) => (
-            <Box
-              key={category}
-              category={category}
-              selected={selected === category}
-              suggested={suggestion === category}
-              flash={flashCategory === category}
-              {...shared}
-            >
-              <Text style={[styles.lowerLabel, category === "fiveKind" ? styles.fiveLabel : null]} numberOfLines={1}>
-                {t(LABEL[category])}
-              </Text>
-            </Box>
-          ))}
+          {LOWER.na.map((category) => box(category, ROW))}
           {player.fiveKindBonus > 0 ? (
             <View style={styles.extraFive}>
               <Text style={styles.extraFiveText}>{t("dcFiveBonus", { n: player.fiveKindBonus * 100 })}</Text>
@@ -184,13 +225,13 @@ export function Scorecard({
           ) : null}
         </View>
       </View>
-      <View style={styles.totalRow}>
-        <Text style={styles.totalLabel}>{t("dcTotal")}</Text>
-        <Text style={styles.totalValue}>{totalOf(player)}</Text>
-      </View>
+      {total}
     </View>
   );
 }
+
+/** A row's height on the 13- and 15-box cards. */
+const ROW = 28;
 
 const styles = StyleSheet.create({
   card: {
@@ -206,14 +247,20 @@ const styles = StyleSheet.create({
   columns: { flexDirection: "row", gap: 10 },
   upper: { flex: 0.86, gap: 2 },
   lower: { flex: 1.14, gap: 2 },
-  row: { flexDirection: "row", alignItems: "center", height: 28, borderRadius: 10, paddingHorizontal: 4, gap: 6 },
+  row: { flexDirection: "row", alignItems: "center", borderRadius: 10, paddingHorizontal: 4, gap: 6 },
+  band: { flexDirection: "row", gap: 6 },
+  stack: { flex: 1, alignItems: "center", gap: 4, paddingVertical: 3, borderRadius: 10 },
+  half: { flex: 1, gap: 2 },
+  bonusLine: { flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 6 },
+  meterFlex: { flex: 1 },
   rowPressed: { backgroundColor: "rgba(246,211,107,0.12)" },
   rowGlow: { position: "absolute", left: 0, right: 0, top: 0, bottom: 0, borderRadius: 10 },
   rowLabel: { flex: 1, flexDirection: "row", alignItems: "center", gap: 7, minWidth: 0 },
   upperLabel: { color: "#a6a8c8", fontSize: 12, fontWeight: "700", flexShrink: 1 },
   lowerLabel: { color: "#dfe2ff", fontSize: 13, fontWeight: "700", flexShrink: 1 },
   fiveLabel: { color: "#f6d36b", fontWeight: "900" },
-  cell: { minWidth: 40, height: 23, borderRadius: 8, alignItems: "center", justifyContent: "center", paddingHorizontal: 6 },
+  cell: { minWidth: 40, borderRadius: 8, alignItems: "center", justifyContent: "center", paddingHorizontal: 6 },
+  cellStack: { alignSelf: "stretch", height: 23 },
   cellOpen: { borderWidth: 1, borderStyle: "dashed", borderColor: "rgba(200,206,255,0.22)" },
   cellDone: { backgroundColor: "rgba(200,206,255,0.10)" },
   cellPreview: { borderStyle: "solid", borderColor: "rgba(246,211,107,0.35)", backgroundColor: "rgba(246,211,107,0.06)" },
