@@ -103,6 +103,7 @@ function Box({
  * While `preview` is on, every open box shows what the dice on the table would score there.
  */
 export function Scorecard({
+  title,
   player,
   dice,
   rules,
@@ -112,6 +113,8 @@ export function Scorecard({
   flashCategory,
   onSelect,
 }: {
+  /** Whose card it is, shown on the Total row. */
+  title: string;
   player: DicePlayer;
   dice: number[];
   rules: DiceRules;
@@ -130,7 +133,7 @@ export function Scorecard({
   const meterWidth = `${Math.min(100, (upper / bonus.at) * 100)}%` as const;
   const total = (
     <View style={styles.totalRow}>
-      <Text style={styles.totalLabel}>{t("dcTotal")}</Text>
+      <Text style={styles.totalLabel} numberOfLines={1}>{`${title} · ${t("dcTotal")}`}</Text>
       <Text style={styles.totalValue}>{totalOf(player, rules)}</Text>
     </View>
   );
@@ -290,6 +293,6 @@ const styles = StyleSheet.create({
     borderTopWidth: 1,
     borderTopColor: "rgba(200,206,255,0.12)",
   },
-  totalLabel: { color: "#c8ceff", fontSize: 13, fontWeight: "900", letterSpacing: 1.2, textTransform: "uppercase" },
+  totalLabel: { color: "#c8ceff", fontSize: 13, fontWeight: "900", letterSpacing: 1.2, textTransform: "uppercase", flexShrink: 1, marginEnd: 10 },
   totalValue: { color: "#f7f7fc", fontSize: 22, fontWeight: "900", fontVariant: ["tabular-nums"] },
 });

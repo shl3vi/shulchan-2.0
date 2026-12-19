@@ -20,7 +20,7 @@ import { SeatVideo } from "@/media/SeatVideo";
 import { useTableVideo } from "@/media/useTableVideo";
 import { CameraButton, RoomLight, TableMenu, TalkButton } from "@/table/TableControls";
 import { CopyField, ErrorBanner, HomeButton, shareTable, TableFooter, tableError, VideoNotice } from "@/table/TableParts";
-import { SeatStrip, stripSize, type StripSeat } from "@/table/SeatStrip";
+import { SeatStrip, uprightStripSize, type StripSeat } from "@/table/SeatStrip";
 import { tableStyles } from "@/table/tableStyles";
 import { useBlockedVideo } from "@/table/useBlockedVideo";
 import { ConfirmDialog } from "@/ui/ConfirmDialog";
@@ -125,20 +125,21 @@ function RollPips({ left, saved }: { left: number; saved: number }) {
 
 // The table's vertical sizes, shared by the styles and by the sum that fits the table to the screen.
 const TOP_ROOM = 54; // under the home and menu buttons
+const UP_ROOM = 8; // the players' tiles moved up between the home and menu buttons
+const BUTTON_ROOM = 12 + 42 + 8; // a home or menu button, its edge and a gap, on each side of the tiles moved up
 const GAP = 10;
 const CONTENT_BOTTOM = 8;
-const STATUS_SLOT = 38;
 const WATCHERS_LINE = 15;
 const STRIP_MAX = 106;
-const STRIP_MIN = 64;
-const STRIP_MIN_TWO_ROWS = 96;
+const TILE_TALLEST = 150;
+const TILE_SHORTEST = 64;
 const DIE_MAX = 56;
 const DIE_MIN = 40;
 const TRAY_TOP = 12; // room for a kept die to lift
 const TRAY_BOTTOM = 6;
 const TRAY_BORDER = 3;
 const TRAY_CHROME = TRAY_TOP + TRAY_BOTTOM + 2 * TRAY_BORDER + TAG_BELOW;
-const FIT_SPARE = 4;
+const FIT_SPARE = 6;
 
 /**
  * The flat (2D) dice table. It draws what `useDice` holds and sends intents back through
@@ -221,26 +222,40 @@ export function DiceScreen({ credentials }: { credentials: Credentials }) {
     onSeat: setSeatSheet,
   });
 
-  // During a game the whole table should fit without scrolling, the card's total included. What the card leaves
-  // over goes to the players and the tray: the video tiles give way first, then the dice.
+  // During a game the whole table should fit without scrolling, the card's total included. Nothing sits between
+  // the dice and the card: the turn hint is in the bar with the action, and the card's title on its Total row.
+  // What the card leaves over goes to the players' tiles, which stand upright, and to the dice, which give way
+  // only once the tiles are down to their shortest. With room beside the home and menu buttons (one row of
+  // tiles, wide enough there), the tiles move up between them, whichever way gives the bigger tiles.
   const stripWidth = Math.min(width, 520) - 32;
-  const stripNatural = stripSize(seats.length, stripWidth, STRIP_MAX).height;
-  let stripCap = stripNatural;
   // Five dice keep at least 12 between them; six, 8, so they still fit a narrow phone at 43 or more.
-  const trayGap = dice > 5 ? 8 : 12;
-  let traySize = Math.min(DIE_MAX, Math.floor((Math.min(width, 520) - 32 - 28 - (dice - 1) * trayGap) / dice));
-  if (game && !over && fit.viewport > 0 && fit.card > 0) {
-    const watchersLine = watchers.length > 0 ? WATCHERS_LINE + GAP : 0;
-    const room = fit.viewport - (insets.top + TOP_ROOM) - CONTENT_BOTTOM - fit.card - (STATUS_SLOT - 2) - 3 * GAP - watchersLine - FIT_SPARE;
-    let short = stripNatural + traySize + TRAY_CHROME - room;
-    if (short > 0) {
-      const floor = Math.min(stripNatural, seats.length > 4 ? STRIP_MIN_TWO_ROWS : STRIP_MIN);
-      const cut = Math.min(short, stripNatural - floor);
-      stripCap = stripNatural - cut;
-      short -= cut;
+  const naturalDie = Math.min(DIE_MAX, Math.floor((stripWidth - 28 - (dice - 1) * (dice > 5 ? 8 : 12)) / dice));
+  type Placement = { top: number; die: number; strip: ReturnType<typeof uprightStripSize> };
+  const place = (up: boolean): Placement => {
+    const top = insets.top + (up ? UP_ROOM : TOP_ROOM);
+    const span = up ? Math.min(stripWidth, width - 2 * BUTTON_ROOM) : stripWidth;
+    const rows = seats.length > 4 ? 2 : 1;
+    const shortest = rows * TILE_SHORTEST + (rows - 1) * 8;
+    let die = naturalDie;
+    let room = rows * TILE_TALLEST;
+    if (fit.viewport > 0 && fit.card > 0) {
+      const watchersLine = watchers.length > 0 ? WATCHERS_LINE + GAP : 0;
+      const free = fit.viewport - top - CONTENT_BOTTOM - fit.card - 2 * GAP - watchersLine - FIT_SPARE;
+      room = free - (die + TRAY_CHROME);
+      if (room < shortest) {
+        die = Math.max(Math.min(DIE_MIN, die), die - (shortest - room));
+        room = free - (die + TRAY_CHROME);
+      }
     }
-    if (short > 0) traySize = Math.max(Math.min(DIE_MIN, traySize), traySize - short);
-  }
+    return { top, die, strip: uprightStripSize(seats.length, span, Math.max(room, shortest), TILE_TALLEST) };
+  };
+  const under = place(false);
+  const beside = seats.length <= 4 ? place(true) : null;
+  const placement = beside && beside.strip.tileWidth >= TILE_SHORTEST
+    && beside.strip.tileWidth * beside.strip.tileHeight > under.strip.tileWidth * under.strip.tileHeight ? beside : under;
+  // Before a game (the lobby) the strip keeps its usual tiles, under the buttons, and the page may scroll.
+  const contentTop = game ? placement.top : insets.top + TOP_ROOM;
+  const traySize = game ? placement.die : naturalDie;
 
   function onLeave() {
     void m.table.leave().then(() => router.dismissTo("/"));
@@ -327,14 +342,14 @@ export function DiceScreen({ credentials }: { credentials: Credentials }) {
         <RoomLight />
         <ScrollView
           style={styles.scroll}
-          contentContainerStyle={[styles.content, { paddingTop: insets.top + TOP_ROOM }]}
+          contentContainerStyle={[styles.content, { paddingTop: contentTop }]}
           showsVerticalScrollIndicator={false}
           onLayout={(e) => {
             const viewport = Math.round(e.nativeEvent.layout.height);
             setFit((value) => (value.viewport === viewport ? value : { ...value, viewport }));
           }}
         >
-          <SeatStrip width={stripWidth} maxHeight={STRIP_MAX} maxTotal={stripCap} seats={seats} />
+          <SeatStrip width={stripWidth} maxHeight={STRIP_MAX} size={game ? placement.strip : undefined} seats={seats} />
           {watchers.length > 0 ? (
             <Text style={styles.watchers} numberOfLines={1}>
               {t("dcWatchers", { names: watchers.map((player) => player.name).join(", ") })}
@@ -397,14 +412,6 @@ export function DiceScreen({ credentials }: { credentials: Credentials }) {
                   </>
                 )}
               </View>
-              {/* Always there during a game and always two lines tall, so the card under it stays put when the turn changes. */}
-              {over ? null : (
-                <View style={styles.statusSlot}>
-                  {status && action ? (
-                    <Text style={[styles.status, myTurn ? styles.statusMine : null]} numberOfLines={2}>{status}</Text>
-                  ) : null}
-                </View>
-              )}
               {viewed ? (
                 <View
                   style={styles.cardWrap}
@@ -413,13 +420,8 @@ export function DiceScreen({ credentials }: { credentials: Credentials }) {
                     setFit((value) => (value.card === card ? value : { ...value, card }));
                   }}
                 >
-                  <View style={styles.cardHead}>
-                    <Text style={styles.cardTitle} numberOfLines={1}>
-                      {viewed.id === youId ? t("dcYourCard") : t("dcCardOf", { name: viewed.name })}
-                    </Text>
-                    {canScore && !selected ? <Text style={styles.cardHint}>{t("dcTapBox")}</Text> : null}
-                  </View>
                   <Scorecard
+                    title={viewed.id === youId ? t("dcYourCard") : t("dcCardOf", { name: viewed.name })}
                     player={viewed}
                     dice={game.dice}
                     rules={rules}
@@ -468,9 +470,19 @@ export function DiceScreen({ credentials }: { credentials: Credentials }) {
             </View>
           )}
         </ScrollView>
-        {/* The action sits under the scroll, beside the camera and mic buttons, so nothing covers the card. */}
+        {/* The action sits under the scroll, beside the camera and mic buttons, so nothing covers the card.
+            The turn hint goes over it, so nothing sits between the dice and the card either. */}
         <View style={styles.dockBar} pointerEvents="box-none">
-          {action ?? (status ? (
+          {action ? (
+            <>
+              {status ? (
+                <Text style={[styles.dockHint, myTurn ? styles.dockHintMine : null]} numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.8}>
+                  {status}
+                </Text>
+              ) : null}
+              {action}
+            </>
+          ) : (status ? (
             <View style={styles.dockStatus}>
               {current && !myTurn ? <View style={styles.dockDot} /> : null}
               <Text style={styles.dockStatusText} numberOfLines={2}>{status}</Text>
@@ -677,13 +689,9 @@ const styles = {
     podiumPlace: { color: "#f6d36b", fontWeight: "900", width: 16, textAlign: "center" },
     podiumName: { color: "#f7f7fc", fontWeight: "800", flex: 1 },
     podiumTotal: { color: "#f7f7fc", fontWeight: "900", fontVariant: ["tabular-nums"] },
-    statusSlot: { height: STATUS_SLOT, marginTop: -2, justifyContent: "center" },
     status: { color: "#a6a8c8", fontSize: 14, lineHeight: 19, fontWeight: "700", textAlign: "center" },
     statusMine: { color: "#86e3c4" },
-    cardWrap: { gap: 6 },
-    cardHead: { flexDirection: "row", alignItems: "baseline", justifyContent: "space-between", paddingHorizontal: 6 },
-    cardTitle: { color: "#c8ceff", fontSize: 13, fontWeight: "900", letterSpacing: 1, textTransform: "uppercase", flexShrink: 1 },
-    cardHint: { color: "#f6d36b", fontSize: 12, fontWeight: "700" },
+    cardWrap: {},
     lobby: {
       marginTop: 8,
       alignItems: "center",
@@ -726,7 +734,10 @@ const styles = {
     dockStatus: { flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 6 },
     dockDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: "#86e3c4", boxShadow: "0 0 10px rgba(134,227,196,0.8)" },
     dockStatusText: { color: "#dfe2ff", fontSize: 15, fontWeight: "800", flexShrink: 1 },
-    dockBar: { height: 84, paddingLeft: 16, paddingRight: 144, justifyContent: "center" },
+    dockBar: { height: 84, paddingLeft: 16, paddingRight: 144, justifyContent: "center", gap: 4 },
+    // Two short lines over the action at most: 2 × 14 + 4 + the 52 of the button fill the bar's 84.
+    dockHint: { color: "#a6a8c8", fontSize: 12, lineHeight: 14, fontWeight: "700", paddingHorizontal: 6 },
+    dockHintMine: { color: "#86e3c4" },
     actionRow: { flexDirection: "row", gap: 8, alignItems: "center" },
     primary: {
       height: 52,
