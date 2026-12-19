@@ -79,7 +79,7 @@ function Shell() {
 }
 
 function AppStack() {
-  // Settings pages slide in from the side the reader's text starts on.
+  // Settings pages, and the create and join pages, slide in from the side the reader's text starts on.
   // On Android simple_push falls back to the default fade, so these need ios_from_*;
   // iOS treats ios_from_* as its normal push, which already slides.
   const settingsPage = { animation: isRtl() ? "ios_from_left" : "ios_from_right" } as const;
@@ -98,6 +98,8 @@ function AppStack() {
     >
       <Stack.Screen name="index" />
       <Stack.Screen name="join" />
+      <Stack.Screen name="create-table" options={settingsPage} />
+      <Stack.Screen name="join-table" options={settingsPage} />
       <Stack.Screen name="table" />
       <Stack.Screen name="auth" />
       <Stack.Screen name="profile" options={settingsPage} />

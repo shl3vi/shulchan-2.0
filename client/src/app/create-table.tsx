@@ -1,0 +1,237 @@
+import { useRef, useState } from "react";
+import { Platform, Pressable, StyleSheet, Text, TextInput, View, type TextInputInstance } from "react-native";
+import Ionicons from "@expo/vector-icons/Ionicons";
+import { Image } from "expo-image";
+import { Redirect, useRouter } from "expo-router";
+import { isWeb } from "@/game/api";
+import { errorCode, errorText } from "@/game/errors";
+import { useGameSession } from "@/game/GameSession";
+import { nameProblem, playerName } from "@/game/name";
+import { saveName, useSavedName } from "@/game/nameStore";
+import { updateMode } from "@/game/remoteConfig";
+import { useRemoteConfig } from "@/game/UpdateNotice";
+import { useHost } from "@/game/useHost";
+import { gameList, games, type GameKind } from "@/games/registry";
+import { isRtl, t } from "@/i18n";
+import { LobbyPage } from "@/ui/lobby/LobbyPage";
+import { lobby } from "@/ui/lobby/lobbyStyles";
+import { NameSheet, PlayingAs } from "@/ui/NameEditor";
+import { PasswordSignIn } from "@/ui/PasswordSignIn";
+
+/** Opening a table is for the app's signed-in hosts; a browser only joins. */
+export default function CreateTableRoute() {
+  if (isWeb) return <Redirect href="/join" />;
+  return <CreateTableScreen />;
+}
+
+/** "Create a new table": sign in if needed, pick a game, set its options, and sit down at it. */
+function CreateTableScreen() {
+  const router = useRouter();
+  const session = useGameSession();
+  const account = useHost();
+  const { host, busy, error, setBusy, setError } = account;
+  useRemoteConfig();
+  const align = isRtl() ? "right" : "left";
+  const saved = useSavedName();
+  const [kind, setKind] = useState<GameKind | null>(null);
+  /** What the chosen game's opening form reports. Null while it is not valid. */
+  const [settings, setSettings] = useState<object | null>(null);
+  /** What was typed in the name field. Untouched, it starts with the sign-in's first name. */
+  const [typedName, setName] = useState<string | null>(null);
+  const [nameMissing, setNameMissing] = useState(false);
+  const [editingName, setEditingName] = useState(false);
+  const nameInput = useRef<TextInputInstance>(null);
+  const accountName = playerName(host?.name?.trim().split(/\s+/)[0] ?? "");
+  const name = typedName ?? accountName ?? "";
+  const game = kind ? games[kind] : null;
+
+  function pick(next: GameKind | null) {
+    setKind(next);
+    setSettings(null);
+    setError(null);
+  }
+
+  async function create() {
+    if (updateMode() === "force" || !kind) return;
+    const seatedName = saved.name ?? playerName(name);
+    if (!seatedName) {
+      setNameMissing(true);
+      setError(nameProblem(name) === "blocked" ? t("nameRejected") : t("nameLength"));
+      nameInput.current?.focus();
+      return;
+    }
+    setNameMissing(false);
+    setError(null);
+    setBusy(true);
+    try {
+      if (!host || !settings) return;
+      await session.createAndSit(seatedName, host.token, kind, settings);
+      if (!saved.name) await saveName(seatedName);
+      // The table takes this page's place, so leaving the table lands on home.
+      router.replace({ pathname: "/table", params: { kind } });
+    } catch (cause) {
+      if (errorCode(cause) === "sign-in-needed") {
+        pick(null);
+        await account.setHost(null);
+        return;
+      }
+      setError(errorText(cause));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const footer = host && game ? (
+    <>
+      <Pressable
+        style={({ pressed }) => [lobby.deal, (busy || settings == null) && lobby.dealBusy, pressed && lobby.pressed]}
+        disabled={busy || settings == null}
+        onPress={() => void create()}
+        accessibilityRole="button"
+      >
+        <Text style={lobby.dealText}>{busy ? t("shuffling") : t("dealMeIn")}</Text>
+      </Pressable>
+      {error ? <Text style={[lobby.error, { textAlign: align }]}>{error}</Text> : null}
+    </>
+  ) : null;
+
+  return (
+    <LobbyPage
+      title={game ? t(game.lobby.title) : t("createTable")}
+      onBack={kind ? () => pick(null) : undefined}
+      footer={footer}
+      overlay={<NameSheet visible={editingName} saved={saved.name} onClose={() => setEditingName(false)} />}
+    >
+      {!host ? (
+        <View style={lobby.felt}>
+          <Text style={[styles.signInHint, { textAlign: align }]}>{t("signInToCreate")}</Text>
+          <View style={styles.signInChoices}>
+            <Pressable
+              style={[styles.google, isRtl() && styles.rowRtl, busy && lobby.dealBusy]}
+              disabled={busy}
+              onPress={() => void account.signIn()}
+              accessibilityRole="button"
+            >
+              <Image source={require("../../assets/images/google-g.png")} style={styles.googleG} contentFit="contain" />
+              <Text style={styles.googleText}>{t("signInGoogle")}</Text>
+            </Pressable>
+            {Platform.OS === "ios" ? (
+              <Pressable
+                style={[styles.apple, isRtl() && styles.rowRtl, busy && lobby.dealBusy]}
+                disabled={busy}
+                onPress={() => void account.signInApple()}
+                accessibilityRole="button"
+              >
+                <Ionicons name="logo-apple" size={18} color="#fff" />
+                <Text style={styles.appleText}>{t("signInApple")}</Text>
+              </Pressable>
+            ) : null}
+          </View>
+          <PasswordSignIn busy={busy} onSubmit={account.signInPassword} />
+          {error ? <Text style={[lobby.error, { textAlign: align }]}>{error}</Text> : null}
+        </View>
+      ) : null}
+      {host && !game ? (
+        <View style={[styles.kindGrid, isRtl() && styles.kindGridRtl]}>
+          {gameList().map(([gameKind, entry]) => (
+            <Pressable
+              key={gameKind}
+              style={({ pressed }) => [styles.kindCard, pressed && lobby.pressed]}
+              onPress={() => pick(gameKind)}
+              accessibilityRole="button"
+            >
+              <View style={styles.kindIcon}>
+                <Ionicons name={entry.lobby.icon} size={entry.lobby.iconSize} color="#f3a66f" />
+              </View>
+              <Text style={styles.kindTitle} numberOfLines={2}>{t(entry.lobby.title)}</Text>
+            </Pressable>
+          ))}
+        </View>
+      ) : null}
+      {host && game && kind ? (
+        <View style={lobby.felt}>
+          {!saved.loaded ? null : saved.name ? <PlayingAs name={saved.name} onChange={() => setEditingName(true)} /> : <>
+            <Text style={[lobby.label, { textAlign: align }]}>{t("yourName")}</Text>
+            <TextInput
+              ref={nameInput}
+              style={[lobby.input, { textAlign: align }, nameMissing && lobby.inputMissing]}
+              value={name}
+              onChangeText={(value) => {
+                setName(value);
+                if (value.trim().length > 0) setNameMissing(false);
+              }}
+              autoCapitalize="words"
+              placeholder={t("enterYourName")}
+              placeholderTextColor="#73758b"
+              maxLength={24}
+            />
+            <Text style={[lobby.nameHint, { textAlign: align }]}>
+              {accountName && name.trim() === accountName ? t("nameFromAccount") : t("nameRemembered")}
+            </Text>
+          </>}
+          <game.OpenOptions key={kind} onChange={setSettings} />
+        </View>
+      ) : null}
+    </LobbyPage>
+  );
+}
+
+const styles = StyleSheet.create({
+  rowRtl: { flexDirection: "row-reverse" },
+  signInHint: { color: "#E3E3E3", fontSize: 15, marginBottom: 4 },
+  signInChoices: { gap: 8, marginTop: 8 },
+  google: {
+    minHeight: 40,
+    backgroundColor: "#131314",
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: "#8E918F",
+    paddingVertical: 8,
+    paddingHorizontal: 12,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 10,
+  },
+  googleG: { width: 20, height: 20 },
+  googleText: { color: "#E3E3E3", fontWeight: "500", fontSize: 14 },
+  apple: {
+    minHeight: 40,
+    backgroundColor: "#000",
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: "#fff",
+    paddingVertical: 8,
+    paddingHorizontal: 12,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 10,
+  },
+  appleText: { color: "#fff", fontWeight: "500", fontSize: 14 },
+  kindGrid: { flexDirection: "row", flexWrap: "wrap", gap: 12 },
+  kindGridRtl: { flexDirection: "row-reverse", flexWrap: "wrap" },
+  kindCard: {
+    flexGrow: 1,
+    flexBasis: "40%",
+    minWidth: 0,
+    minHeight: 120,
+    backgroundColor: "rgba(20, 23, 42, 0.82)",
+    borderRadius: 24,
+    borderWidth: 1,
+    borderColor: "rgba(205, 210, 255, 0.16)",
+    alignItems: "center",
+    justifyContent: "flex-start",
+    padding: 16,
+  },
+  kindIcon: {
+    width: 54,
+    height: 54,
+    borderRadius: 18,
+    backgroundColor: "rgba(135, 143, 255, 0.16)",
+    alignItems: "center",
+    justifyContent: "center",
+    marginBottom: 10,
+  },
+  kindTitle: { color: "#f3f7f5", fontWeight: "900", fontSize: 17, lineHeight: 21, textAlign: "center" },
+});

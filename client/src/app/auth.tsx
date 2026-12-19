@@ -18,8 +18,8 @@ export default function AuthReturn() {
       .catch(async () => {
         if (await loadHost()) return;
       })
-      // Sign-in started from "create table": land back on it already open.
-      .finally(() => router.replace({ pathname: "/", params: { create: "1" } }));
+      // Sign-in starts only on the "Create a new table" page: land back on it, signed in.
+      .finally(() => router.dismissTo("/create-table"));
   }, [code, router]);
 
   return null;
