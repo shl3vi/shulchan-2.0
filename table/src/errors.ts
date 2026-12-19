@@ -39,7 +39,8 @@ export const REFUSAL = {
   browserAdmin: "browser-admin",
   /** Join and opening a table. */
   signInNeeded: "sign-in-needed",
-  tableLimit: "table-limit",
+  /** The host already has a table open. The reply names it, so the app can ask before closing it. */
+  tableOpen: "table-open",
   nameLength: "name-length",
   nameBlocked: "name-blocked",
   wrongPassword: "wrong-password",

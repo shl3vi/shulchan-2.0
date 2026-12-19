@@ -23,7 +23,7 @@ async function post<T>(path: string, body: unknown, headers?: Record<string, str
   });
   const payload = (await response.json()) as T & { error?: string; code?: string };
   if (!response.ok) {
-    throw new ServerError(payload.code ?? "failed", payload.error ?? "Request failed");
+    throw new ServerError(payload.code ?? "failed", payload.error ?? "Request failed", payload as Record<string, unknown>);
   }
   return payload;
 }
@@ -127,9 +127,13 @@ export async function deleteHostAccount(token: string) {
   }
 }
 
-/** Opens a table. `settings` comes from the game's own opening form; the server checks it for that game. */
-export function createTable(hostToken: string, kind: GameKind, settings: object) {
-  return post<{ gameId: string; adminSecret: string; password: string }>("/api/games", {
+/**
+ * Opens a table. `settings` comes from the game's own opening form; the server checks it for that game.
+ * A host has one table open at a time: `replace` names the open one the host agreed to close for this one.
+ */
+export function createTable(hostToken: string, kind: GameKind, settings: object, replace?: string) {
+  const path = replace ? `/api/games?replace=${encodeURIComponent(replace)}` : "/api/games";
+  return post<{ gameId: string; adminSecret: string; password: string }>(path, {
     ...settings,
     kind,
   }, {

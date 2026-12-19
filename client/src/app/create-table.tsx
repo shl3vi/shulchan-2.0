@@ -4,7 +4,7 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { Image } from "expo-image";
 import { Redirect, useRouter } from "expo-router";
 import { isWeb } from "@/game/api";
-import { errorCode, errorText } from "@/game/errors";
+import { errorCode, errorText, openTableOf, type OpenTable } from "@/game/errors";
 import { useGameSession } from "@/game/GameSession";
 import { nameProblem, playerName } from "@/game/name";
 import { saveName, useSavedName } from "@/game/nameStore";
@@ -13,6 +13,7 @@ import { useRemoteConfig } from "@/game/UpdateNotice";
 import { useHost } from "@/game/useHost";
 import { gameList, games, type GameKind } from "@/games/registry";
 import { isRtl, t } from "@/i18n";
+import { ConfirmDialog } from "@/ui/ConfirmDialog";
 import { LobbyPage } from "@/ui/lobby/LobbyPage";
 import { lobby } from "@/ui/lobby/lobbyStyles";
 import { NameSheet, PlayingAs } from "@/ui/NameEditor";
@@ -22,6 +23,13 @@ import { PasswordSignIn } from "@/ui/PasswordSignIn";
 export default function CreateTableRoute() {
   if (isWeb) return <Redirect href="/join" />;
   return <CreateTableScreen />;
+}
+
+/** Names the host's open table and what closing it means for anyone still there. */
+function openTableMessage(open: OpenTable) {
+  const game = Object.hasOwn(games, open.kind) ? t(games[open.kind as GameKind].lobby.title) : open.kind;
+  const message = t("tableOpenMessage", { game, id: open.id });
+  return open.players > 0 ? `${message} ${t("tableOpenPlayers")}` : message;
 }
 
 /** "Create a new table": sign in if needed, pick a game, set its options, and sit down at it. */
@@ -40,6 +48,8 @@ function CreateTableScreen() {
   const [typedName, setName] = useState<string | null>(null);
   const [nameMissing, setNameMissing] = useState(false);
   const [editingName, setEditingName] = useState(false);
+  /** The host's table that is still open, while they choose whether to close it for this one. */
+  const [openTable, setOpenTable] = useState<OpenTable | null>(null);
   const nameInput = useRef<TextInputInstance>(null);
   const accountName = playerName(host?.name?.trim().split(/\s+/)[0] ?? "");
   const name = typedName ?? accountName ?? "";
@@ -51,7 +61,9 @@ function CreateTableScreen() {
     setError(null);
   }
 
-  async function create() {
+  /** `replace` is the host's open table, once they agreed to close it for this one. */
+  async function create(replace?: string) {
+    setOpenTable(null);
     if (updateMode() === "force" || !kind) return;
     const seatedName = saved.name ?? playerName(name);
     if (!seatedName) {
@@ -65,11 +77,17 @@ function CreateTableScreen() {
     setBusy(true);
     try {
       if (!host || !settings) return;
-      await session.createAndSit(seatedName, host.token, kind, settings);
+      await session.createAndSit(seatedName, host.token, kind, settings, replace);
       if (!saved.name) await saveName(seatedName);
       // The table takes this page's place, so leaving the table lands on home.
       router.replace({ pathname: "/table", params: { kind } });
     } catch (cause) {
+      // One table per host: ask before the open one closes.
+      const open = openTableOf(cause);
+      if (open) {
+        setOpenTable(open);
+        return;
+      }
       if (errorCode(cause) === "sign-in-needed") {
         pick(null);
         await account.setHost(null);
@@ -100,7 +118,21 @@ function CreateTableScreen() {
       title={game ? t(game.lobby.title) : t("createTable")}
       onBack={kind ? () => pick(null) : undefined}
       footer={footer}
-      overlay={<NameSheet visible={editingName} saved={saved.name} onClose={() => setEditingName(false)} />}
+      overlay={
+        <>
+          <NameSheet visible={editingName} saved={saved.name} onClose={() => setEditingName(false)} />
+          <ConfirmDialog
+            visible={openTable != null}
+            title={t("tableOpenTitle")}
+            message={openTable ? openTableMessage(openTable) : ""}
+            dismissLabel={t("cancel")}
+            onDismiss={() => setOpenTable(null)}
+            confirmLabel={t("tableOpenReplace")}
+            confirmTone="danger"
+            onConfirm={() => openTable && void create(openTable.id)}
+          />
+        </>
+      }
     >
       {loaded && !host ? (
         <View style={lobby.felt}>

@@ -125,7 +125,20 @@ export async function writeTable(table: TableRecord) {
   throw new TableNotFound();
 }
 
-export const OPEN_TABLE_CAP = 2;
+/**
+ * A host has one table open at a time. The app only ever holds one seat, so a second table could not be
+ * found again. Opening a new one closes the old one, once the host agrees to (see the create route).
+ */
+export const OPEN_TABLE_CAP = 1;
+
+/** The host's open tables, oldest first. */
+export async function openHostTables(email: string) {
+  const open = await pool.query<{ id: string; record: TableRecord }>(
+    `SELECT id, record FROM tables WHERE expires_at > now() AND ${CURRENT} AND record->>'hostEmail' = $1 ORDER BY created_at`,
+    [email],
+  );
+  return open.rows;
+}
 
 export async function openTableCount(email: string) {
   const open = await pool.query<{ count: string }>(
@@ -137,7 +150,7 @@ export async function openTableCount(email: string) {
 
 export class HostTableLimit extends Error {
   constructor() {
-    super("You already have two tables open");
+    super("You already have a table open");
   }
 }
 

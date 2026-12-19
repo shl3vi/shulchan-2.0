@@ -1,32 +1,19 @@
 import type { Server } from "socket.io";
 import { debugConfigs, isDebugTable } from "./debug.js";
-import { summarizeIdle } from "./events/ledger.js";
 import { reportCaught } from "./events/report.js";
 import { needsIdleWrite, sweepIdle } from "./idle.js";
 import { stopMedia } from "./livekit.js";
+import { closeTable } from "./closeTable.js";
 import { deadlineOverdue, fireDeadline } from "./deadlines.js";
 import { kindOf } from "./games/index.js";
 import { catchUpServer, enginesDown } from "./outage.js";
-import { extendKeptTables, listOpenTables, publishTable, removeTable, TABLE_UNCHANGED, TableNotFound, withTable, type TableRecord } from "./store.js";
+import { extendKeptTables, listOpenTables, publishTable, TABLE_UNCHANGED, TableNotFound, withTable, type TableRecord } from "./store.js";
 import { settleAdmin } from "./admin.js";
 
 const SWEEP_MS = 10_000;
 
 let timer: NodeJS.Timeout | undefined;
 let running = false;
-
-/** "paused" when the hour a pause may last ran out, "idle" when nobody played. The app words each one. */
-async function closeIdle(io: Server, tableId: string, epoch: number | undefined, reason: "idle" | "paused") {
-  await summarizeIdle(tableId).catch((error) => {
-    reportCaught(tableId, error, "idle");
-  });
-  await removeTable(tableId);
-  const room = io.of("/table");
-  room.to(tableId).emit("closed", { reason });
-  const drop = setTimeout(() => room.in(tableId).disconnectSockets(true), 400);
-  drop.unref();
-  await stopMedia(tableId, epoch, true);
-}
 
 /** Player ids with a live socket on any table process. The Redis adapter answers for the others. */
 async function connectedPlayers(io: Server, tableId: string) {
@@ -75,7 +62,8 @@ async function watch(io: Server) {
       });
       if (decision === TABLE_UNCHANGED) continue;
       if (typeof decision === "object" && decision.close) {
-        await closeIdle(io, row.id, decision.epoch, decision.reason);
+        // "paused" when the hour a pause may last ran out, "idle" when nobody played. The app words each one.
+        await closeTable(row.id, decision.epoch, decision.reason);
         continue;
       }
       await publishTable(row.id);

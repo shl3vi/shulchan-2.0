@@ -19,8 +19,11 @@ type GameSessionValue = {
    * and takes no action until it is back. A blip shorter than SERVER_DOWN_AFTER_MS shows nothing.
    */
   serverDown: boolean;
-  /** Opens a table of this game with the settings its opening form chose, and sits down as admin. */
-  createAndSit: (name: string, hostToken: string, kind: GameKind, settings: object) => Promise<void>;
+  /**
+   * Opens a table of this game with the settings its opening form chose, and sits down as admin.
+   * `replace` closes the host's other open table, once they agreed to.
+   */
+  createAndSit: (name: string, hostToken: string, kind: GameKind, settings: object, replace?: string) => Promise<void>;
   join: (name: string, gameId: string, password: string) => Promise<void>;
   ready: boolean;
   leave: () => Promise<void>;
@@ -145,8 +148,12 @@ export function GameSessionProvider({ children }: { children: ReactNode }) {
     next.on("closed", (payload: { reason?: string }) => {
       remember(null);
       setState(null);
+      const reason = payload?.reason;
       setError(
-        payload?.reason === "idle" ? t("tableClosedIdle") : payload?.reason === "paused" ? t("tableClosedPaused") : t("leftTable"),
+        reason === "idle" ? t("tableClosedIdle")
+          : reason === "paused" ? t("tableClosedPaused")
+          : reason === "replaced" ? t("tableClosedReplaced")
+          : t("leftTable"),
       );
     });
     next.on("error", (payload: { message?: string; code?: string }) => {
@@ -181,9 +188,9 @@ export function GameSessionProvider({ children }: { children: ReactNode }) {
       },
       serverDown,
       ready,
-      async createAndSit(name, hostToken, kind, settings) {
+      async createAndSit(name, hostToken, kind, settings, replace) {
         if (credentials) throw new Error(t("alreadyAtTable"));
-        const table = await createTable(hostToken, kind, settings);
+        const table = await createTable(hostToken, kind, settings, replace);
         const player = await joinTable(table.gameId, name, table.password, table.adminSecret);
         remember({
           gameId: table.gameId,

@@ -11,7 +11,8 @@ import { openTable, noteJoin, noteJoinRefused, notePlayers, noteVideo } from "./
 import { reportError, reportCaught } from "./events/report.js";
 import { sameSecret, seatedCount, tablePassword } from "./players.js";
 import { clearPasswordFailures, noteWrongPassword, passwordRetryAfter } from "./password.js";
-import { HostTableLimit, insertHostTable, OPEN_TABLE_CAP, openTableCount, publishTable, readTable, RECORD_VERSION, TableNotFound, withTable, type TableRecord } from "./store.js";
+import { closeTable } from "./closeTable.js";
+import { HostTableLimit, insertHostTable, openHostTables, publishTable, readTable, RECORD_VERSION, TableNotFound, withTable, type TableRecord } from "./store.js";
 
 export const router = Router();
 // No 0/O or 1/I, so a code read aloud or copied by hand still matches.
@@ -36,10 +37,20 @@ router.post("/", async (req, res) => {
     res.status(400).json({ error: "error" in read ? read.error : "Invalid request", code: REFUSAL.invalid });
     return;
   }
-  if (await openTableCount(host.email) >= OPEN_TABLE_CAP) {
-    res.status(429).json({ error: "You already have two tables open", code: REFUSAL.tableLimit });
+  // One table per host. A table already open is named in the reply, so the app can ask the host first.
+  // Asked again with ?replace=<its id>, the host agreed: that table closes and everyone there is told why.
+  const replace = typeof req.query.replace === "string" ? req.query.replace : "";
+  const open = await openHostTables(host.email);
+  const other = open.find((row) => row.id !== replace);
+  if (other) {
+    res.status(409).json({
+      error: "You already have a table open",
+      code: REFUSAL.tableOpen,
+      open: { id: other.id, kind: kindOf(other.record), players: seatedCount(other.record) },
+    });
     return;
   }
+  for (const row of open) await closeTable(row.id, row.record.mediaEpoch, "replaced");
   const table: TableRecord = {
     v: RECORD_VERSION,
     id: tableCode(),
@@ -55,7 +66,7 @@ router.post("/", async (req, res) => {
     await openTable(table.id, kind);
   } catch (error) {
     if (error instanceof HostTableLimit) {
-      res.status(429).json({ error: error.message, code: REFUSAL.tableLimit });
+      res.status(409).json({ error: error.message, code: REFUSAL.tableOpen });
       return;
     }
     reportError({ area: "store", op: "create" });

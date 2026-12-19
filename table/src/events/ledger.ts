@@ -121,6 +121,12 @@ export async function summarizeIdle(id: string) {
   if (tally) await finish(id, tally, "idle");
 }
 
+/** A table closed on purpose while people were still there: its host opened a new one. */
+export async function summarizeClosed(id: string) {
+  const tally = await load(id);
+  if (tally) await finish(id, tally, "closed");
+}
+
 export async function dropLedger(id: string) {
   try {
     await redis.del(key(id));

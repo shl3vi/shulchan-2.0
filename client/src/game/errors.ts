@@ -5,9 +5,20 @@ import { t, type MessageKey } from "@/i18n";
  * server's English text. A game's screen adds its own codes, prefixed with its kind ("poker.bet-range").
  */
 export class ServerError extends Error {
-  constructor(readonly code: string, message: string) {
+  /** `detail` is the rest of the reply, for the few refusals that say more than a code (see openTableOf). */
+  constructor(readonly code: string, message: string, readonly detail: Record<string, unknown> = {}) {
     super(message);
   }
+}
+
+/** The table a host already has open, when opening another was refused for it. */
+export type OpenTable = { id: string; kind: string; players: number };
+
+export function openTableOf(cause: unknown): OpenTable | null {
+  if (!(cause instanceof ServerError) || cause.code !== "table-open") return null;
+  const open = cause.detail.open as Partial<OpenTable> | undefined;
+  if (!open || typeof open.id !== "string" || typeof open.kind !== "string") return null;
+  return { id: open.id, kind: open.kind, players: typeof open.players === "number" ? open.players : 0 };
 }
 
 /** The codes every table shares. One missing here, or from a game's own list, shows "something went wrong". */
@@ -31,7 +42,7 @@ const SHARED: Record<string, MessageKey> = {
   "player-gone": "errPlayerGone",
   "browser-admin": "errBrowserAdmin",
   "sign-in-needed": "errSignInNeeded",
-  "table-limit": "errTableLimit",
+  "table-open": "errTableOpen",
   "name-length": "errNameLength",
   "name-blocked": "nameRejected",
   "wrong-password": "errWrongPassword",

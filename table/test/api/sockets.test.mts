@@ -112,6 +112,32 @@ test("leave frees the seat, sends the leaver away and hands admin on", async () 
   assert.equal((await snapshot(table, admin)).status, 401, "the old seat's secret no longer works");
 });
 
+test("the last player to leave closes the table", async () => {
+  const { table, admin, others: [bob] } = await tableWith(["Bob"]);
+  const adminPhone = await phone(table, admin);
+  const bobPhone = await phone(table, bob);
+  adminPhone.socket.emit("leave");
+  await waitFor(adminPhone.socket, "kicked");
+  const bobKicked = waitFor(bobPhone.socket, "kicked");
+  bobPhone.socket.emit("leave");
+  await bobKicked;
+  // The host can open a new table straight away, with no question.
+  const again = await call("/api/games", { body: { kind: "dice" }, headers: table.host.auth });
+  assert.equal(again.status, 201, again.text);
+});
+
+test("a table its host replaced tells the players still there why it closed", async () => {
+  const { table, admin, others: [bob] } = await tableWith(["Bob"]);
+  const adminPhone = await phone(table, admin);
+  const bobPhone = await phone(table, bob);
+  adminPhone.socket.emit("leave");
+  await waitFor(adminPhone.socket, "kicked");
+  const closed = waitFor(bobPhone.socket, "closed");
+  const replaced = await call(`/api/games?replace=${table.gameId}`, { body: { kind: "dice" }, headers: table.host.auth });
+  assert.equal(replaced.status, 201, replaced.text);
+  assert.deepEqual(await closed, { reason: "replaced" });
+});
+
 test("only the admin removes a player, and the removed player's password stops working", async () => {
   const { table, admin, others: [bob, carol] } = await tableWith(["Bob", "Carol"]);
   const adminPhone = await phone(table, admin);

@@ -1,4 +1,5 @@
 import type { Server, Socket } from "socket.io";
+import { closeTable } from "./closeTable.js";
 import { armDeadline } from "./deadlines.js";
 import { codeOf, messageOf, REFUSAL, TableRefused } from "./errors.js";
 import { notePlayers } from "./events/ledger.js";
@@ -151,10 +152,12 @@ export function attachSockets(io: Server) {
     onEvent("leave", () => {
       void change("Cannot leave", "leave", async (current) => {
         await releaseSeat(current, connected.id);
-        return seatedCount(current);
-      }).then(async (seated) => {
-        if (seated === undefined) return;
-        await notePlayers(tableId, seated);
+        return { seated: seatedCount(current), epoch: current.mediaEpoch };
+      }).then(async (left) => {
+        if (left === undefined) return;
+        await notePlayers(tableId, left.seated);
+        // The last one out closes the table, so it does not stay open, and in its host's way, for half an hour.
+        if (left.seated === 0 && !isDebugTable(tableId)) await closeTable(tableId, left.epoch, "empty");
       });
     });
 

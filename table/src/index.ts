@@ -15,6 +15,7 @@ import { allowedOrigins, cors, rateLimit } from "./http.js";
 import { router } from "./routes.js";
 import { attachCluster } from "./cluster.js";
 import { startIdleWatch, stopIdleWatch } from "./idleWatch.js";
+import { closeTablesThrough } from "./closeTable.js";
 import { attachSockets } from "./sockets.js";
 import { installCrashHandlers } from "./events/crash.js";
 import { installAnalytics, startAnalytics, stopAnalytics } from "./events/install.js";
@@ -245,6 +246,7 @@ const io = new Server(httpServer, {
   transports: ["websocket"],
 });
 const closeCluster = await attachCluster(io);
+closeTablesThrough(io);
 attachSockets(io);
 startIdleWatch(io);
 

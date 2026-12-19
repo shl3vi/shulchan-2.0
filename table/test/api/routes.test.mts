@@ -31,14 +31,23 @@ test("every game opens, with a six-character code and a six-digit password", asy
   }
 });
 
-test("a host can have two tables open, not three", async () => {
+test("a host has one table open: a second is refused, naming the first, until the host agrees to close it", async () => {
   const host = await signedInHost();
-  assert.equal((await call("/api/games", { body: poker, headers: host.auth })).status, 201);
-  assert.equal((await call("/api/games", { body: poker, headers: host.auth })).status, 201);
-  const third = await call("/api/games", { body: poker, headers: host.auth });
-  assert.equal(third.status, 429);
-  assert.equal(third.json.error, "You already have two tables open");
-  assert.equal(third.json.code, "table-limit");
+  const first = await call("/api/games", { body: poker, headers: host.auth });
+  assert.equal(first.status, 201);
+  await join({ gameId: first.json.gameId, password: first.json.password }, "Ann");
+  const second = await call("/api/games", { body: { kind: "dice" }, headers: host.auth });
+  assert.equal(second.status, 409);
+  assert.equal(second.json.code, "table-open");
+  assert.deepEqual(second.json.open, { id: first.json.gameId, kind: "poker", players: 1 });
+  // Agreeing to close a different table does not close this one.
+  assert.equal((await call("/api/games?replace=NOPE99", { body: { kind: "dice" }, headers: host.auth })).status, 409);
+  const replaced = await call(`/api/games?replace=${first.json.gameId}`, { body: { kind: "dice" }, headers: host.auth });
+  assert.equal(replaced.status, 201);
+  const old = await db.query("SELECT 1 FROM tables WHERE id = $1", [first.json.gameId]);
+  assert.equal(old.rowCount, 0, "the first table is gone");
+  // Another host is not affected.
+  assert.equal((await call("/api/games", { body: poker, headers: (await signedInHost()).auth })).status, 201);
 });
 
 test("join checks the body, the name, the table and the password", async () => {
