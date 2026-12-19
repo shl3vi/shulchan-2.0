@@ -263,7 +263,9 @@ export function DiceScreen({ credentials }: { credentials: Credentials }) {
 
   function roll() {
     if (!canRoll) return;
-    playSfx("diceClack", 0.9);
+    // Only the dice that are not kept are thrown; the first roll of a turn throws them all.
+    const thrown = rolled ? Array.from({ length: dice }, (_, index) => held[index] !== true).filter(Boolean).length : dice;
+    playSfx(thrown <= 1 ? "diceRoll1" : thrown === 2 ? "diceRoll2" : "diceRollMany");
     m.dispatch({ type: "roll" });
   }
 

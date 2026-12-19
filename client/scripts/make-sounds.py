@@ -6,6 +6,9 @@ They are made here, so they have no outside source or license.
 - checker-hit: a heavy knock, about 0.3 s, when a backgammon checker is hit and sent to the bar.
 - checker-place: a soft wooden thud, about 0.13 s, when a backgammon checker lands.
 - dice-clack-1 to 3: a dice knock, about 70 ms, each a little higher, for each bounce in the cup.
+- dice-roll-1-a to c, dice-roll-2-a to c, dice-roll-many-a to c: dice thrown onto the Yatzy table, about 0.8 s,
+  for one die, two dice, and three or more. Each die lands, bounces, tumbles edge over face and rocks to a stop,
+  so one die is heard alone, two are heard as two, and more make a full rattle. Three takes of each, picked at random.
 The place and clack sounds are the tones the app used to synthesize live, now rendered to files.
 """
 
@@ -154,10 +157,141 @@ def clack(start: float, seed: int) -> list[float]:
     return out
 
 
+# ---- Dice thrown onto the table ----
+#
+# Every knock is a modal sound: a short contact excites the die's own ringing (small plastic: bright, quick
+# to die away) and the table's (wood under felt: low and soft). A harder knock is shorter, so it rings the
+# higher modes more. Between knocks a quiet scrape follows the die across the felt.
+
+DIE_MODES = ((2850, 0.9, 0.006), (4150, 0.7, 0.0045), (5350, 0.5, 0.0035), (6900, 0.32, 0.0028), (8600, 0.18, 0.002))
+TABLE_MODES = ((165, 0.55, 0.03), (410, 0.5, 0.022), (780, 0.36, 0.016), (1350, 0.22, 0.01))
+
+
+def knock(out: list[float], at: float, amp: float, pitch: float, table: float, hard: float) -> None:
+    """Adds one knock to `out`: `pitch` scales the die's modes, `table` how much the table rings with it."""
+    start = int(at * RATE)
+    length = int(RATE * 0.06)
+    jitter = [random.uniform(0.95, 1.05) for _ in DIE_MODES]
+    phases = [random.uniform(0, 2 * math.pi) for _ in DIE_MODES]
+    for index in range(length):
+        where = start + index
+        if where >= len(out):
+            break
+        time = index / RATE
+        attack = min(1.0, time / 0.0004)
+        value = 0.0
+        for (freq, gain, decay), wobble, phase in zip(DIE_MODES, jitter, phases):
+            # Softer knocks lose the top modes, so a settling die sounds duller than its first landing.
+            bright = hard ** (freq / 4000)
+            value += gain * bright * math.sin(2 * math.pi * freq * pitch * wobble * time + phase) * math.exp(-time / decay)
+        for freq, gain, decay in TABLE_MODES:
+            value += table * gain * math.sin(2 * math.pi * freq * time) * math.exp(-time / decay)
+        if time < 0.0015:
+            value += random.uniform(-1, 1) * 0.5 * hard * (1 - time / 0.0015)
+        out[where] += amp * attack * value
+
+
+def scrape(out: list[float], start: float, end: float, amp: float) -> None:
+    """A quiet hiss of the die sliding on felt, fading as it slows, with the beat of its edges."""
+    low = band = 0.0
+    first, last = int(start * RATE), min(len(out), int(end * RATE))
+    for where in range(first, last):
+        progress = (where - first) / max(1, last - first)
+        # A two-pole band around 1.5 kHz keeps it soft, felt rather than sand.
+        low += (random.uniform(-1, 1) - low) * 0.45
+        band += (low - band) * 0.18
+        hiss = low - band
+        beat = 0.6 + 0.4 * math.sin(2 * math.pi * 22 * (where / RATE))
+        out[where] += amp * hiss * beat * (1 - progress) ** 1.6 * min(1.0, progress * 12)
+
+
+def one_die(out: list[float], at: float, power: float, pitch: float) -> None:
+    """A die from its landing to rest: a hard landing, a bounce or two, a tumble, then a short rocking stop."""
+    time = at
+    amp = power
+    knock(out, time, amp, pitch, 0.9, 1.0)
+    # Bounces: each lower, so each comes sooner.
+    gap = random.uniform(0.075, 0.095)
+    for _ in range(2):
+        time += gap
+        amp *= 0.55
+        knock(out, time, amp, pitch, 0.7, 0.8)
+        gap *= 0.55
+    # Tumbling edge over face: a light edge tick, then the face slapping down.
+    rolls = random.randint(3, 4)
+    step = random.uniform(0.07, 0.085)
+    scrape(out, time, time + rolls * step * 1.35, 0.05 * power)
+    for _ in range(rolls):
+        time += step
+        amp *= 0.78
+        knock(out, time, amp * 0.45, pitch * 1.04, 0.25, 0.55)
+        knock(out, time + random.uniform(0.007, 0.013), amp, pitch, 0.6, 0.65)
+        step *= random.uniform(1.12, 1.25)
+    # Rocking to rest: quicker and softer each time.
+    rock = random.uniform(0.05, 0.06)
+    for _ in range(3):
+        time += rock
+        amp *= 0.55
+        knock(out, time, amp, pitch, 0.5, 0.35)
+        rock *= 0.62
+
+
+def room(samples: list[float]) -> list[float]:
+    """A small, soft room around the table, so the knocks blend into one roll instead of sitting dry."""
+    combs = ((1031, 0.42), (1277, 0.4), (1423, 0.38), (1601, 0.36))
+    wet = [0.0] * len(samples)
+    for delay, feedback in combs:
+        line = [0.0] * delay
+        damp = 0.0
+        for index, value in enumerate(samples):
+            slot = index % delay
+            echo = line[slot]
+            damp += (echo - damp) * 0.35
+            line[slot] = value + damp * feedback
+            wet[index] += echo * 0.25
+    return [dry + 0.22 * w for dry, w in zip(samples, wet)]
+
+
+def master(samples: list[float]) -> list[float]:
+    """Takes the edge off the top, rounds the peaks and fades the tail."""
+    out = []
+    smooth = 0.0
+    length = len(samples)
+    for index, value in enumerate(samples):
+        smooth += (value - smooth) * 0.7
+        fade = min(1.0, (length - index) / (RATE * 0.06))
+        out.append(math.tanh(smooth * 1.3) * fade)
+    return out
+
+
+def dice_roll(count: int, seed: int) -> list[float]:
+    random.seed(seed)
+    out = [0.0] * int(RATE * 0.85)
+    if count == 1:
+        one_die(out, 0.004, 1.0, random.uniform(0.97, 1.03))
+    elif count == 2:
+        # Far enough apart that the ear hears two landings, close enough to be one throw.
+        second = random.uniform(0.045, 0.065)
+        one_die(out, 0.004, 1.0, 0.97)
+        one_die(out, 0.004 + second, 0.85, 1.06)
+        # The two meet once, a bright plastic click.
+        knock(out, 0.004 + second + random.uniform(0.1, 0.16), 0.35, 1.25, 0.05, 0.9)
+    else:
+        # A handful of five: they land together, crowd into each other, and settle one by one.
+        for number in range(5):
+            one_die(out, 0.004 + random.uniform(0, 0.07), random.uniform(0.6, 0.85), 0.92 + number * 0.04)
+        for _ in range(5):
+            knock(out, random.uniform(0.03, 0.32), random.uniform(0.2, 0.35), random.uniform(1.15, 1.35), 0.05, 0.9)
+    return master(room(out))
+
+
 write("turn-tick.wav", tick())
 write("turn-chime.wav", chime())
 write("checker-hit.wav", hit())
 write("checker-place.wav", place())
 for number, (start, seed) in enumerate(((280, 21), (420, 22), (560, 23)), start=1):
     write(f"dice-clack-{number}.wav", clack(start, seed))
+for label, count, seeds in (("1", 1, (31, 32, 33)), ("2", 2, (41, 42, 43)), ("many", 5, (51, 52, 53))):
+    for take, seed in zip("abc", seeds):
+        write(f"dice-roll-{label}-{take}.wav", dice_roll(count, seed))
 print("Wrote the turn, checker and dice sounds to", OUT)

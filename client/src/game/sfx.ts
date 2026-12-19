@@ -27,6 +27,22 @@ const SOURCES = {
     require("../../assets/sounds/dice-clack-2.wav"),
     require("../../assets/sounds/dice-clack-3.wav"),
   ],
+  // Dice thrown onto the table: one die, two dice, and three or more, so the sound matches the throw.
+  diceRoll1: [
+    require("../../assets/sounds/dice-roll-1-a.wav"),
+    require("../../assets/sounds/dice-roll-1-b.wav"),
+    require("../../assets/sounds/dice-roll-1-c.wav"),
+  ],
+  diceRoll2: [
+    require("../../assets/sounds/dice-roll-2-a.wav"),
+    require("../../assets/sounds/dice-roll-2-b.wav"),
+    require("../../assets/sounds/dice-roll-2-c.wav"),
+  ],
+  diceRollMany: [
+    require("../../assets/sounds/dice-roll-many-a.wav"),
+    require("../../assets/sounds/dice-roll-many-b.wav"),
+    require("../../assets/sounds/dice-roll-many-c.wav"),
+  ],
 } as const;
 
 export type Sfx = keyof typeof SOURCES;
@@ -46,6 +62,9 @@ const VOLUME: Record<Sfx, number> = {
   checkerHit: 0.9,
   checkerPlace: 0.55,
   diceClack: 0.65,
+  diceRoll1: 0.85,
+  diceRoll2: 0.8,
+  diceRollMany: 0.75,
 };
 
 /**
@@ -182,6 +201,10 @@ const VOICES: Record<Sfx, number> = {
   checkerPlace: 2,
   // A roll knocks many times in a second, and the two dice can knock at once.
   diceClack: 2,
+  // A throw lasts under a second and the next one waits for the dice to land.
+  diceRoll1: 1,
+  diceRoll2: 1,
+  diceRollMany: 1,
 };
 
 type Status = { didJustFinish?: boolean };
