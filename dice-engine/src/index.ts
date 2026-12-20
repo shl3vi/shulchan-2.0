@@ -1,6 +1,6 @@
 import { randomInt, timingSafeEqual } from "node:crypto";
 import express from "express";
-import { apply, IllegalAction, leave, newGame, present, RULES, type Action, type Game, type Rules } from "./rules.js";
+import { apply, categoriesOf, IllegalAction, leave, newGame, present, ROLLS_PER_TURN, RULES, rulesOf, scoreFor, suggestBox, type Action, type Game, type Rules } from "./rules.js";
 
 const engineToken = process.env.ENGINE_TOKEN;
 if (!engineToken) throw new Error("ENGINE_TOKEN is required");
@@ -63,6 +63,27 @@ app.post("/apply", (req, res) => {
   } catch (error) {
     refuse(res, error);
   }
+});
+
+/** For the debug page: what each open box on the current card would score, and the box the app suggests. */
+app.post("/preview", (req, res) => {
+  const game = req.body?.game;
+  if (!isGame(game)) {
+    res.status(400).json({ error: "Invalid request" });
+    return;
+  }
+  const player = game.phase === "playing" ? game.players[game.turn] : undefined;
+  if (!player || game.rollsLeft >= ROLLS_PER_TURN) {
+    res.json({ scores: {}, suggested: null });
+    return;
+  }
+  const rules = rulesOf(game);
+  const scores = Object.fromEntries(
+    categoriesOf(rules)
+      .filter((category) => player.scores[category] === undefined)
+      .map((category) => [category, scoreFor(category, game.dice, player, rules)]),
+  );
+  res.json({ scores, suggested: suggestBox(player, game.dice, rules) });
 });
 
 app.post("/leave", (req, res) => {

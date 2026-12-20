@@ -198,10 +198,17 @@ function houseScore(tally: number[], big: number, small: number) {
   return best;
 }
 
+/** The boxes a North American joker fills for their full score. */
+export const JOKER_BOXES: readonly Category[] = ["fullHouse", "smallStraight", "largeStraight"];
+
 /** North American: a five-of-a-kind, once the Yatzy box is filled (with 50 or with 0), is a joker. */
+export function isJoker(dice: number[], player: Player | undefined, rules: Rules = "na") {
+  return rules === "na" && isFiveKind(dice) && player?.scores.fiveKind !== undefined;
+}
+
 function scoreNorthAmerican(category: Category, dice: number[], tally: number[], player?: Player) {
   const most = Math.max(...tally);
-  const joker = most === 5 && player?.scores.fiveKind !== undefined;
+  const joker = isJoker(dice, player);
   switch (category) {
     case "threeKind":
       return most >= 3 ? sum(dice) : 0;
@@ -267,6 +274,62 @@ export function scoreFor(category: Category, dice: number[], player?: Player, ru
   if (upper >= 0) return tally[upper + 1] * (upper + 1);
   if (!LOWER[rules].includes(category)) return 0;
   return rules === "na" ? scoreNorthAmerican(category, dice, tally, player) : scoreByTheDice(rules, category, dice, tally);
+}
+
+/**
+ * What a box usually earns over a game, below the numbers, for the hint that points at a good box.
+ * Measured by playing many games with this same hint. Chance is set 5 higher than it earns, because
+ * an open Chance is worth keeping for a bad roll later. A number box's target is what the top bonus
+ * needs from it: three of its dice, or four with six dice.
+ */
+const PAR: Record<Rules, Partial<Record<Category, number>>> = {
+  na: { threeKind: 21, fourKind: 17, fullHouse: 13, smallStraight: 29, largeStraight: 33, fiveKind: 19, chance: 25 },
+  sc: { onePair: 9, twoPairs: 3, threeKind: 14, fourKind: 15, fullHouse: 6, smallStraight: 7, largeStraight: 11, chance: 25, fiveKind: 21 },
+  maxi: {
+    onePair: 10,
+    twoPairs: 16,
+    threePairs: 1,
+    threeKind: 15,
+    fourKind: 20,
+    fiveKind: 19,
+    fullHouse: 19,
+    villa: 2,
+    tower: 14,
+    smallStraight: 12,
+    largeStraight: 16,
+    fullStraight: 9,
+    chance: 32,
+    sixKind: 32,
+  },
+};
+
+function parOf(category: Category, rules: Rules) {
+  const upper = (UPPER as readonly Category[]).indexOf(category);
+  if (upper >= 0) return (upper + 1) * (diceCount(rules) === 6 ? 4 : 3);
+  return PAR[rules][category] ?? 0;
+}
+
+/**
+ * The open box these dice do best in, against what that box usually earns: a straight goes in its
+ * straight before Chance, four sixes in Four of a kind before Three of a kind. When nothing fits,
+ * the box that costs least to give up. Null only when no box is open.
+ */
+export function suggestBox(player: Player, dice: number[], rules: Rules = "na"): Category | null {
+  let best: Category | null = null;
+  let bestValue = -Infinity;
+  let bestPoints = -1;
+  for (const category of categoriesOf(rules)) {
+    if (player.scores[category] !== undefined) continue;
+    const points = scoreFor(category, dice, player, rules);
+    const value = points - parOf(category, rules);
+    // Level against their usual, the box that scores more now wins.
+    if (value > bestValue || (value === bestValue && points > bestPoints)) {
+      best = category;
+      bestValue = value;
+      bestPoints = points;
+    }
+  }
+  return best;
 }
 
 export function upperTotal(player: Player) {

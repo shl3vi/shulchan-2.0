@@ -10,6 +10,7 @@ function play(scored: number[]): DicePlay {
     phase: "playing",
     turn: 0,
     rolls: 0,
+    rollsLeft: 3,
     winners: [],
     players: scored.map((count, index) => ({
       id: `p${index}`,

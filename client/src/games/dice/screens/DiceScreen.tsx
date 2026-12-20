@@ -116,7 +116,7 @@ function RollPips({ left, saved }: { left: number; saved: number }) {
       ))}
       {saved > 0 ? (
         <View style={styles.savedChip} accessibilityLabel={t("dcSavedRolls", { n: saved })}>
-          <Text style={styles.savedText}>+{saved}</Text>
+          <Text style={styles.savedText} numberOfLines={1}>{t("dcSavedShort", { n: saved })}</Text>
         </View>
       ) : null}
     </View>
@@ -533,7 +533,14 @@ export function DiceScreen({ credentials }: { credentials: Credentials }) {
                   <Text style={styles.sheetTitle}>{t("winLog")}</Text>
                   {m.log.length === 0 ? <Text style={styles.statsLine}>{t("winLogEmpty")}</Text> : [...m.log].reverse().slice(0, 12).map((entry, index) => (
                     <Text key={index} style={styles.statsLine}>
-                      {entry.scores.map((line) => `${line.name} ${line.total}`).join(" · ")}
+                      {entry.scores.map((line, at) => (
+                        <Text key={at} style={line.left ? styles.logLeft : entry.winners.includes(line.name) ? styles.logWinner : null}>
+                          {at > 0 ? " · " : ""}
+                          {!line.left && entry.winners.includes(line.name) ? "🏆 " : ""}
+                          {`${line.name} ${line.total}`}
+                          {line.left ? ` (${t("dcLeft")})` : ""}
+                        </Text>
+                      ))}
                     </Text>
                   ))}
                   <Pressable style={styles.cancel} onPress={() => setMenuSheet(null)}>
@@ -773,6 +780,8 @@ const styles = {
       borderColor: "rgba(168,178,255,0.35)",
     },
     pips: { flexDirection: "row", alignItems: "center", gap: 4 },
+    logWinner: { color: "#f6d36b", fontWeight: "900" },
+    logLeft: { opacity: 0.55 },
     savedChip: { marginLeft: 4, paddingHorizontal: 6, paddingVertical: 1, borderRadius: 8, backgroundColor: "#1c1917" },
     savedText: { color: "#f6d36b", fontSize: 12, fontWeight: "900", fontVariant: ["tabular-nums"] },
     rollPip: { width: 8, height: 8, borderRadius: 4, backgroundColor: "rgba(28,25,23,0.22)" },

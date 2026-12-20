@@ -1,6 +1,6 @@
 import type { TableStatus } from "../../view.js";
 import { defineGame, type GameModule } from "../types.js";
-import { diceDebug } from "./debug.js";
+import { diceDebugs } from "./debug.js";
 import { diceEngineAnswers, leaveDice } from "./engine.js";
 import { diceMoves } from "./moves.js";
 import { readDiceSettings, type DiceSettings } from "./schema.js";
@@ -41,5 +41,5 @@ export const dice: GameModule<DiceSettings> = defineGame<DiceSettings>({
   moves: diceMoves,
   engineCode: diceEngineCode,
   health: diceEngineAnswers,
-  debug: diceDebug,
+  debug: diceDebugs,
 });

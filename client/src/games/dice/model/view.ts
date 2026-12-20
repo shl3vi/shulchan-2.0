@@ -9,7 +9,7 @@ export type DiceView = {
   /** The game, or null before anyone has started one. */
   play: DiceGame | null;
   /** Finished games, newest last. */
-  log: { scores: { name: string; total: number }[]; winners: string[] }[];
+  log: { scores: { name: string; total: number; left?: boolean }[]; winners: string[] }[];
 };
 
 export function diceView(state: TableSnapshot | null): DiceView | null {

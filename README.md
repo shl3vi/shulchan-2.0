@@ -33,7 +33,7 @@ To remove a game, delete its two folders and its engine, and its line in each li
 
 `docs/game-separation.html` shows both sides as diagrams.
 
-Every game has a permanent debug table, switched on by `DEBUG_<PREFIX>_TABLE_ID` and `DEBUG_<PREFIX>_DASHBOARD_ID` (at least 16 characters), with an optional six-digit `DEBUG_<PREFIX>_TABLE_PASSWORD`. Its page at `/dev/<kind>/<dashboard id>` adds players and plays for whoever is to act. The prefixes are `DEBUG` (poker), `DEBUG_BG`, `DEBUG_DICE` and `DEBUG_TILES`.
+Every game has a permanent debug table, switched on by `DEBUG_<PREFIX>_TABLE_ID` and `DEBUG_<PREFIX>_DASHBOARD_ID` (at least 16 characters), with an optional six-digit `DEBUG_<PREFIX>_TABLE_PASSWORD`. Its page at `/dev/<kind>/<dashboard id>` adds players and plays for whoever is to act. The prefixes are `DEBUG` (poker), `DEBUG_BG`, `DEBUG_DICE` and `DEBUG_TILES`. Yatzy has one per rule set: `DEBUG_DICE` at `/dev/dice` plays the rules in `DEBUG_DICE_TABLE_RULES` (`na`, the default), and `DEBUG_DICE_SC` and `DEBUG_DICE_MAXI` at `/dev/dice-sc` and `/dev/dice-maxi` always play Scandinavian and Maxi Yatzy.
 
 Tests: `npm test --prefix table` and `npm test --prefix client`. Typecheck: `npm run typecheck` in either, and in each engine.
 

@@ -105,7 +105,8 @@ export type GameModule<Settings extends OpenSettings = OpenSettings> = {
   engineCode?(message: string): string | undefined;
   /** True when this game's engine service answers. */
   health(): Promise<boolean>;
-  debug?: GameDebug<Settings>;
+  /** The game's debug table, or several, each with its own path and environment prefix. */
+  debug?: GameDebug<Settings> | GameDebug<Settings>[];
 };
 
 export function defineGame<Settings extends OpenSettings>(game: GameModule<Settings>): GameModule<Settings> {

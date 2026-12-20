@@ -8,13 +8,15 @@ export type DicePlay = {
   phase: "playing" | "over";
   turn: number;
   rolls: number;
+  /** Rolls left this turn: 3 before the first. */
+  rollsLeft: number;
   players: { id: string; name: string; left?: boolean; total?: number }[];
   winners: string[];
 };
 
 export type DiceWin = {
-  /** Everyone who played, with their final total, best first. */
-  scores: { name: string; total: number }[];
+  /** Everyone who played, with their final total, best first. `left` marks who left before the end. */
+  scores: { name: string; total: number; left?: true }[];
   winners: string[];
 };
 
@@ -48,7 +50,7 @@ export function diceActor(play: DicePlay | null) {
 export function noteDiceWin(state: DiceState, previous: DicePlay | null, next: DicePlay) {
   if (next.phase !== "over" || previous?.phase === "over") return;
   const scores = next.players
-    .map((player) => ({ name: player.name, total: player.total ?? 0 }))
+    .map((player) => ({ name: player.name, total: player.total ?? 0, ...(player.left ? { left: true as const } : {}) }))
     .sort((a, b) => b.total - a.total);
   const winners = next.players.filter((player) => next.winners.includes(player.id)).map((player) => player.name);
   state.log = [...state.log, { scores, winners }].slice(-40);

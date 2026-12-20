@@ -4,6 +4,8 @@ import { DieFace } from "@/games/dice/screens/Die";
 import { boxLabel, topBox } from "@/games/dice/screens/labels";
 import {
   bestBox,
+  isJoker,
+  JOKER_BOXES,
   LOWER,
   scoreFor,
   totalOf,
@@ -39,6 +41,7 @@ function Box({
   selected,
   suggested,
   flash,
+  tag = null,
   onSelect,
   children,
 }: {
@@ -54,6 +57,8 @@ function Box({
   selected: boolean;
   suggested: boolean;
   flash: boolean;
+  /** A word beside the label, such as "Joker" when a second Yatzy fills this box in full. */
+  tag?: string | null;
   onSelect: (category: Category) => void;
   children: React.ReactNode;
 }) {
@@ -93,6 +98,11 @@ function Box({
         >
           {open ? (points == null ? "" : String(points)) : String(scored)}
         </Text>
+        {tag ? (
+          <View style={styles.tag} pointerEvents="none">
+            <Text style={styles.tagText} numberOfLines={1}>{tag}</Text>
+          </View>
+        ) : null}
       </View>
     </Pressable>
   );
@@ -129,11 +139,19 @@ export function Scorecard({
   const bonusEarned = upper >= bonus.at;
   const suggestion = preview && selectable ? bestBox(player, dice, rules) : null;
   const shared = { player, dice, rules, preview, selectable, onSelect };
+  // North American: a second Yatzy fills Full house and the straights in full. Say why the card shows 25, 30 and 40.
+  const joker = preview && isJoker(dice, player, rules);
+  const saved = rules === "maxi" ? (player.saved ?? 0) : 0;
   const bonusValue = bonusEarned ? `+${bonus.points}` : `${upper}/${bonus.at}`;
   const meterWidth = `${Math.min(100, (upper / bonus.at) * 100)}%` as const;
   const total = (
     <View style={styles.totalRow}>
       <Text style={styles.totalLabel} numberOfLines={1}>{`${title} · ${t("dcTotal")}`}</Text>
+      {saved > 0 ? (
+        <View style={styles.savedChip}>
+          <Text style={styles.savedText} numberOfLines={1}>{t("dcSavedRolls", { n: saved })}</Text>
+        </View>
+      ) : null}
       <Text style={styles.totalValue}>{totalOf(player, rules)}</Text>
     </View>
   );
@@ -145,6 +163,7 @@ export function Scorecard({
       selected={selected === category}
       suggested={suggestion === category}
       flash={flashCategory === category}
+      tag={joker && JOKER_BOXES.includes(category) ? t("dcJoker") : null}
       {...shared}
     >
       <Text style={[styles.lowerLabel, category === topBox(rules) ? styles.fiveLabel : null]} numberOfLines={1}>
@@ -293,6 +312,11 @@ const styles = StyleSheet.create({
     borderTopWidth: 1,
     borderTopColor: "rgba(200,206,255,0.12)",
   },
+  // Sits on the cell's top edge, so the box's name keeps its room.
+  tag: { position: "absolute", top: -7, alignSelf: "center", paddingHorizontal: 4, borderRadius: 5, backgroundColor: "#f6d36b" },
+  tagText: { color: "#1c1917", fontSize: 8, lineHeight: 11, fontWeight: "900", letterSpacing: 0.5, textTransform: "uppercase" },
+  savedChip: { marginStart: "auto", marginEnd: 10, paddingHorizontal: 8, paddingVertical: 2, borderRadius: 8, backgroundColor: "rgba(10,12,26,0.7)", borderWidth: 1, borderColor: "rgba(200,206,255,0.22)" },
+  savedText: { color: "#c8ceff", fontSize: 11, fontWeight: "800" },
   totalLabel: { color: "#c8ceff", fontSize: 13, fontWeight: "900", letterSpacing: 1.2, textTransform: "uppercase", flexShrink: 1, marginEnd: 10 },
   totalValue: { color: "#f7f7fc", fontSize: 22, fontWeight: "900", fontVariant: ["tabular-nums"] },
 });

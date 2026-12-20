@@ -1,8 +1,8 @@
 import { z } from "zod";
 import { readSchema } from "../../schema.js";
-import { publishTable, readTable, withTable, type TableRecord } from "../../store.js";
+import { publishTable, readTable, TABLE_UNCHANGED, withTable, type TableRecord } from "../../store.js";
 import type { GameDebug } from "../types.js";
-import { openingDice, playDice } from "./engine.js";
+import { openingDice, playDice, previewDice } from "./engine.js";
 import { diceLineup } from "./moves.js";
 import { DICE_RULES, moveInputs, type DiceAction, type DiceRules, type DiceSettings } from "./schema.js";
 import { diceActor, diceOf, diceRules, noteDiceWin } from "./state.js";
@@ -29,6 +29,8 @@ async function state(table: TableRecord) {
     rules: diceRules(dice),
     play: dice.play,
     log: dice.log,
+    /** What each open box on the current card would score, and the box the app suggests, from the engine. */
+    preview: dice.play?.phase === "playing" && dice.play.rollsLeft < 3 ? await previewDice(dice.play).catch(() => null) : null,
   };
 }
 
@@ -54,37 +56,55 @@ async function play(tableId: string, action: z.infer<typeof debugBody>) {
   await publishTable(tableId);
 }
 
-export const diceDebug: GameDebug<DiceSettings> = {
-  path: "dice",
-  envPrefix: "DEBUG_DICE",
-  label: "Dice debug",
-  // DEBUG_DICE_TABLE_RULES: na (the default), sc or maxi.
-  settings(read) {
-    const rules = read("RULES") ?? "na";
-    if (!(DICE_RULES as readonly string[]).includes(rules)) return { error: "DEBUG_DICE_TABLE_RULES must be na, sc or maxi." };
-    return { settings: { rules: rules as DiceRules } };
-  },
-  page: dicePage,
-  state,
-  async repair(tableId) {
-    if (!(await readTable(tableId))) throw new Error("Debug table missing");
-  },
-  async reset(table) {
-    const dice = diceOf(table);
-    dice.play = null;
-    dice.log = [];
-  },
-  routes(router, respond) {
-    router.post("/:token/play", async (req, res) => {
-      const body = readSchema(debugBody, req.body);
-      if (!body) {
-        res.status(400).json({ error: "Unknown action" });
-        return;
-      }
-      await respond(res, (tableId) => play(tableId, body));
-    });
-  },
-};
+/**
+ * A dice debug table. The one at /dev/dice plays the rules in DEBUG_DICE_TABLE_RULES (na, the default,
+ * sc or maxi). The Scandinavian and Maxi ones, at /dev/dice-sc and /dev/dice-maxi, always play theirs, so
+ * all three rule sets can be tested side by side: DEBUG_DICE_SC_* and DEBUG_DICE_MAXI_* switch them on.
+ */
+function diceDebugFor(fixed: Exclude<DiceRules, "na"> | null): GameDebug<DiceSettings> {
+  const suffix = fixed ? `_${fixed.toUpperCase()}` : "";
+  return {
+    path: fixed ? `dice-${fixed}` : "dice",
+    envPrefix: `DEBUG_DICE${suffix}`,
+    label: fixed ? `Dice debug (${fixed})` : "Dice debug",
+    settings(read) {
+      if (fixed) return { settings: { rules: fixed } };
+      const rules = read("RULES") ?? "na";
+      if (!(DICE_RULES as readonly string[]).includes(rules)) return { error: "DEBUG_DICE_TABLE_RULES must be na, sc or maxi." };
+      return { settings: { rules: rules as DiceRules } };
+    },
+    page: dicePage,
+    state,
+    async repair(tableId) {
+      if (!(await readTable(tableId))) throw new Error("Debug table missing");
+      if (!fixed) return;
+      // A table stored under other rules is switched to these, and its game under the old ones dropped.
+      await withTable(tableId, async (table) => {
+        const dice = diceOf(table);
+        if (diceRules(dice) === fixed) return TABLE_UNCHANGED;
+        dice.rules = fixed;
+        dice.play = null;
+      });
+    },
+    async reset(table) {
+      const dice = diceOf(table);
+      dice.play = null;
+      dice.log = [];
+    },
+    routes(router, respond) {
+      router.post("/:token/play", async (req, res) => {
+        const body = readSchema(debugBody, req.body);
+        if (!body) {
+          res.status(400).json({ error: "Unknown action" });
+          return;
+        }
+        await respond(res, (tableId) => play(tableId, body));
+      });
+    },
+  };
+}
+
+export const diceDebugs = [diceDebugFor(null), diceDebugFor("sc"), diceDebugFor("maxi")];
 
 function dicePage() {
   return `<!doctype html>
@@ -164,27 +184,10 @@ function dicePage() {
     }).catch(() => { error.textContent = "Failed"; });
   }
 
-  function score(category, dice, player) {
-    const n = [0, 0, 0, 0, 0, 0, 0];
-    dice.forEach((face) => { n[face] += 1; });
-    const most = Math.max(...n);
-    const joker = most === 5 && player.scores.fiveKind !== undefined;
-    const sum = dice.reduce((a, b) => a + b, 0);
-    const run = (length) => {
-      const faces = new Set(dice);
-      for (let start = 1; start + length - 1 <= 6; start += 1) {
-        let ok = true;
-        for (let face = start; face < start + length; face += 1) if (!faces.has(face)) ok = false;
-        if (ok) return true;
-      }
-      return false;
-    };
-    const upper = UPPER.indexOf(category);
-    if (upper >= 0) return n[upper + 1] * (upper + 1);
-    // Only North American is worked out here; the engine scores every box.
-    if (state.rules !== "na") return "?";
-    return { threeKind: most >= 3 ? sum : 0, fourKind: most >= 4 ? sum : 0, fullHouse: joker || (n.includes(3) && n.includes(2)) ? 25 : 0,
-      smallStraight: joker || run(4) ? 30 : 0, largeStraight: joker || run(5) ? 40 : 0, fiveKind: most === 5 ? 50 : 0, chance: sum }[category];
+  /** What a box would score, as the engine works it out for every rule set. */
+  function score(category) {
+    const value = state.preview && state.preview.scores[category];
+    return value === undefined ? "?" : value;
   }
 
   function draw() {
@@ -252,7 +255,7 @@ function dicePage() {
           if (value !== undefined) cell.textContent = value;
           else if (current && index === play.turn && rolled) {
             cell.className = "pick";
-            cell.textContent = score(category, play.dice, player);
+            cell.textContent = score(category);
             cell.onclick = () => send("/play", { type: "score", category });
           } else cell.className = "open";
           row.append(cell);
@@ -276,12 +279,9 @@ function dicePage() {
     }
     if (current && (play.rollsLeft > 0 || current.saved)) action(play.rollsLeft > 0 ? "Roll" : "Roll (saved)", () => send("/play", { type: "roll" }));
     if (current && rolled) {
-      action("Score best", () => {
-        const open = CATS.filter((category) => current.scores[category] === undefined);
-        const value = (category) => Number(score(category, play.dice, current)) || 0;
-        const best = open.sort((a, b) => value(b) - value(a))[0];
-        send("/play", { type: "score", category: best });
-      });
+      // The box the app's hint points at.
+      const best = state.preview && state.preview.suggested;
+      if (best) action("Score " + best, () => send("/play", { type: "score", category: best }));
     }
     action(play && play.phase === "playing" ? "Restart game" : "Start game", () => send("/play", { type: "start" }));
     const log = state.log || [];

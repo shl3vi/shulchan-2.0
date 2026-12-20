@@ -4,9 +4,11 @@ import {
   apply,
   categoriesOf,
   IllegalAction,
+  isJoker,
   newGame,
   present,
   scoreFor,
+  suggestBox,
   total,
   type Category,
   type Game,
@@ -173,4 +175,31 @@ test("a Scandinavian game ends after 15 rounds with totals filled in", () => {
   assert.deepEqual(game.winners, ["a"]);
   // Six sixes in every box: 30 on top (no bonus), pair 12, three 18, four 24, yatzy 50, chance 30.
   assert.equal(present(game).players[0].total, 30 + 12 + 18 + 24 + 50 + 30);
+});
+
+test("the hint weighs a box against what it usually earns, not by its points alone", () => {
+  // A small straight goes in its box, not in Chance for 24.
+  assert.equal(suggestBox(card({}), [6, 6, 5, 4, 3], "na"), "smallStraight");
+  // Four sixes: Four of a kind, though Three of a kind scores the same 25.
+  assert.equal(suggestBox(card({}), [6, 6, 6, 6, 1], "na"), "fourKind");
+  assert.equal(suggestBox(card({}), [6, 6, 5, 4, 3], "sc"), "onePair");
+  assert.equal(suggestBox(card({}), [6, 6, 5, 5, 4, 4], "maxi"), "threePairs");
+  assert.equal(suggestBox(card({}), [2, 2, 2, 2, 2], "na"), "fiveKind");
+  // One pair (10) and Three of a kind (15) are both at their usual: the higher score wins.
+  assert.equal(suggestBox(card({}), [5, 1, 4, 5, 2, 5], "maxi"), "threeKind");
+});
+
+test("when nothing fits, the hint points at the box that costs least to give up", () => {
+  const left: Category[] = ["ones", "fiveKind", "fullHouse"];
+  const full = card(Object.fromEntries(categoriesOf("na").filter((box) => !left.includes(box)).map((box) => [box, 1])));
+  assert.equal(suggestBox(full, [2, 3, 4, 6, 6], "na"), "ones");
+  assert.equal(suggestBox(card(Object.fromEntries(categoriesOf("na").map((box) => [box, 0]))), [1, 2, 3, 4, 6], "na"), null);
+});
+
+test("a second Yatzy is a joker only under North American rules, once the Yatzy box is filled", () => {
+  assert.equal(isJoker([4, 4, 4, 4, 4], card({}), "na"), false);
+  assert.equal(isJoker([4, 4, 4, 4, 4], card({ fiveKind: 50 }), "na"), true);
+  assert.equal(isJoker([4, 4, 4, 4, 4], card({ fiveKind: 0 }), "na"), true);
+  assert.equal(isJoker([4, 4, 4, 4, 3], card({ fiveKind: 50 }), "na"), false);
+  assert.equal(isJoker([4, 4, 4, 4, 4], card({ fiveKind: 50 }), "sc"), false);
 });

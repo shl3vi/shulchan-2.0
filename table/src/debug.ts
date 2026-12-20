@@ -30,9 +30,11 @@ export function debugConfigs(): DebugConfig[] {
   if (cached) return cached;
   const found: DebugConfig[] = [];
   for (const [kind, game] of allGames()) {
-    if (!game.debug) continue;
-    const config = loadDebugConfig(kind, game.debug, found);
-    if (config) found.push(config);
+    const debugs = game.debug === undefined ? [] : Array.isArray(game.debug) ? game.debug : [game.debug];
+    for (const debug of debugs) {
+      const config = loadDebugConfig(kind, debug, found);
+      if (config) found.push(config);
+    }
   }
   cached = found;
   return found;

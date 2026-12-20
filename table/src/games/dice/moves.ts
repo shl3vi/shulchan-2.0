@@ -1,6 +1,6 @@
 import { REFUSAL, TableRefused } from "../../errors.js";
 import { assertPlaying, noteActivity } from "../../idle.js";
-import type { TableRecord } from "../../store.js";
+import { TABLE_UNCHANGED, type TableRecord } from "../../store.js";
 import type { GameMove } from "../types.js";
 import { openingDice, playDice } from "./engine.js";
 import { moveInputs, type DiceAction } from "./schema.js";
@@ -18,7 +18,7 @@ export function diceLineup(table: TableRecord) {
     .slice(0, MAX_PLAYERS);
 }
 
-const start: GameMove<object, MoveMark> = {
+const start: GameMove<object, MoveMark | typeof TABLE_UNCHANGED> = {
   schema: moveInputs.start,
   failure: "Could not start the game",
   async run({ table, seat }) {
@@ -26,9 +26,10 @@ const start: GameMove<object, MoveMark> = {
     const state = diceOf(table);
     const inPlay = state.play?.phase === "playing";
     // Anyone seated starts a game when none is running. Starting over mid-game is the admin's call.
-    if (inPlay && seat.id !== table.adminId) {
-      throw new TableRefused("forbidden", "Only the table admin can restart a game in progress", REFUSAL.notAdmin);
-    }
+    // Only the admin's menu offers a restart, so a start from anyone else during a game is "Play again"
+    // tapped as someone else's start went through: the game they asked for is already on. And a game
+    // nobody has rolled in yet is already a fresh start, so the admin's tap changes nothing either.
+    if (inPlay && (seat.id !== table.adminId || state.play!.rolls === 0)) return TABLE_UNCHANGED;
     const previous = state.play;
     const next = await openingDice(diceLineup(table), diceRules(state));
     state.play = next;
@@ -36,7 +37,7 @@ const start: GameMove<object, MoveMark> = {
     return { previous, next, started: true };
   },
   async after(context, mark) {
-    if (mark) await noteDice(context.tableId, mark.previous, mark.next, mark.started);
+    if (mark && mark !== TABLE_UNCHANGED) await noteDice(context.tableId, mark.previous, mark.next, mark.started);
   },
 };
 

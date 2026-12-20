@@ -22,3 +22,8 @@ export function playDice(game: DicePlay, playerId: string, action: DiceAction) {
 export function leaveDice(game: DicePlay, playerId: string) {
   return enginePost<DicePlay>(diceUrl, "/leave", { game, playerId });
 }
+
+/** What each open box on the current card would score, and the suggested box: for the debug page. */
+export function previewDice(game: DicePlay) {
+  return enginePost<{ scores: Record<string, number>; suggested: string | null }>(diceUrl, "/preview", { game });
+}

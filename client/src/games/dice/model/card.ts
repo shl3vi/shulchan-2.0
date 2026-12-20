@@ -1,4 +1,4 @@
-import { categoriesOf, scoreFor, total, type Category, type Player, type Rules } from "@rules/dice";
+import { suggestBox, total, type Category, type Player, type Rules } from "@rules/dice";
 
 /**
  * Reading a scorecard, for any renderer. Screens import these from here and never from the rules,
@@ -8,6 +8,8 @@ export {
   categoriesOf,
   diceCount,
   isAllSame,
+  isJoker,
+  JOKER_BOXES,
   LOWER,
   ROLLS_PER_TURN,
   RULES,
@@ -25,17 +27,7 @@ export function totalOf(player: Player, rules: Rules) {
   return typeof player.total === "number" ? player.total : total(player, rules);
 }
 
-/** The open box worth the most with these dice, to point the player at a good choice. */
+/** The open box to point the player at: the rules' hint, also when nothing fits and a box must be given up. */
 export function bestBox(player: Player, dice: number[], rules: Rules): Category | null {
-  let best: Category | null = null;
-  let bestPoints = 0;
-  for (const category of categoriesOf(rules)) {
-    if (player.scores[category] !== undefined) continue;
-    const points = scoreFor(category, dice, player, rules);
-    if (points > bestPoints) {
-      best = category;
-      bestPoints = points;
-    }
-  }
-  return best;
+  return suggestBox(player, dice, rules);
 }
