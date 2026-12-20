@@ -140,6 +140,8 @@ try {
     REVIEW_ACCOUNT_USERNAME: "reviewer",
     REVIEW_ACCOUNT_PASSWORD_HASH: await hashPassword("review-password-for-tests"),
     REVIEW_ACCOUNT_NAME: "Store Reviewer",
+    // The admin site's way in. moderation.test.mts sends the same value.
+    MODERATION_TOKEN: "api-test-moderation-token-0123456789abcdef",
   });
   await waitForHealth("table", ports.table, table);
 

@@ -153,6 +153,7 @@ export function GameSessionProvider({ children }: { children: ReactNode }) {
         reason === "idle" ? t("tableClosedIdle")
           : reason === "paused" ? t("tableClosedPaused")
           : reason === "replaced" ? t("tableClosedReplaced")
+          : reason === "moderated" ? t("tableClosedModerated")
           : t("leftTable"),
       );
     });

@@ -19,6 +19,10 @@
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21V4m0 0h11l-1.5 4L16 12H5"/></svg>
         <span>Reports</span>
       </a>
+      <a class="nav-link" href="/bans" data-view>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M5.6 5.6l12.8 12.8"/></svg>
+        <span>Bans</span>
+      </a>
     </nav>
     <div class="account">
       <span id="who" class="who"></span>
@@ -85,6 +89,21 @@
         <p id="report-note" class="note" dir="auto"></p>
         <dl id="report-facts" class="facts"></dl>
       </section>
+      <section class="card panel" aria-labelledby="actions-head">
+        <h2 id="actions-head">Actions</h2>
+        <p id="actions-off" class="hint" hidden>Actions are off. Set <code>TABLE_URL</code> and <code>MODERATION_TOKEN</code> on the admin service, and the same <code>MODERATION_TOKEN</code> on the table service.</p>
+        <dl id="table-facts" class="facts"></dl>
+        <div id="actions" class="actions">
+          <button id="act-remove" type="button" class="quiet">Remove from the table</button>
+          <button id="act-close" type="button" class="quiet">Close the table</button>
+          <button id="act-ban-device" type="button" class="quiet danger">Ban this device</button>
+          <button id="act-ban-host" type="button" class="quiet danger">Ban the host’s account</button>
+        </div>
+        <label class="ban-note">Note kept with a ban (optional)
+          <input id="act-note" type="text" maxlength="300" autocomplete="off">
+        </label>
+        <p id="actions-result" class="hint" role="status"></p>
+      </section>
       <div class="pair">
         <section class="card panel" aria-labelledby="reported-head">
           <h2 id="reported-head">Reported player</h2>
@@ -106,6 +125,41 @@
         </div>
       </section>
     </div>
+  </main>
+  <main id="bans" class="content" hidden>
+    <header class="page-head">
+      <h1>Bans</h1>
+      <p id="bans-count" class="count" role="status"></p>
+    </header>
+    <section class="card panel" aria-labelledby="ban-add-head">
+      <h2 id="ban-add-head">Ban a device or an account</h2>
+      <p class="hint">A banned device can't sit at any table. A banned account can't open one, and is signed out. A ban stays until you lift it here.</p>
+      <form id="ban-form" class="filters ban-form">
+        <label>Kind
+          <select name="kind">
+            <option value="device">Device ID</option>
+            <option value="account">Account email</option>
+          </select>
+        </label>
+        <label class="grow">Device ID or email
+          <input name="value" type="text" required maxlength="320" autocomplete="off">
+        </label>
+        <label class="grow">Note (optional)
+          <input name="note" type="text" maxlength="300" autocomplete="off">
+        </label>
+        <button type="submit" class="quiet danger">Ban</button>
+      </form>
+      <p id="ban-result" class="hint" role="status"></p>
+    </section>
+    <section class="card">
+      <div class="table-wrap" tabindex="0" role="region" aria-label="Bans">
+        <table>
+          <thead><tr><th>Since</th><th>Kind</th><th>Device ID or email</th><th>Note</th><th>By</th><th></th></tr></thead>
+          <tbody id="ban-rows"></tbody>
+        </table>
+        <p id="bans-message" class="message" hidden></p>
+      </div>
+    </section>
   </main>
   <script src="/assets/admin.js"></script>
 </body>

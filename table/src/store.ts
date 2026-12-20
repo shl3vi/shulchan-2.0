@@ -83,6 +83,8 @@ export function stopStore() {
 }
 
 const CURRENT = `record->>'v' = '${RECORD_VERSION}'`;
+/** The SQL condition for a row in the current record shape, for queries outside this file. */
+export const CURRENT_RECORD = CURRENT;
 
 
 export async function readTable(id: string) {

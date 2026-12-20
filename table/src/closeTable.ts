@@ -5,10 +5,10 @@ import { stopMedia } from "./livekit.js";
 import { removeTable } from "./store.js";
 
 /**
- * Why a table closed. The app words the first three for whoever is still there: nobody played, it was paused
- * too long, or its host opened a new table. "empty" has nobody left to tell.
+ * Why a table closed. The app words the first four for whoever is still there: nobody played, it was paused
+ * too long, its host opened a new table, or an admin closed it after a report. "empty" has nobody left to tell.
  */
-export type CloseReason = "idle" | "paused" | "replaced" | "empty";
+export type CloseReason = "idle" | "paused" | "replaced" | "moderated" | "empty";
 
 let io: Server | null = null;
 

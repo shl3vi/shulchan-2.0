@@ -43,12 +43,13 @@ CI (`.github/workflows/ci.yml`) runs the typecheck of every engine and the table
 
 ## Admin site
 
-`admin/` is a small site of its own for running LOOCHKA: a sidebar of sections, today only **Reports** (what players reported, newest first, with search, filters and sorting). A report opens with the player's note and everything else reported about the same device. It is its own Railway service (`admin`) at that service's Railway address, and is never served from loochka.com.
+`admin/` is a small site of its own for running LOOCHKA: a sidebar of sections, **Reports** (what players reported, newest first, with search, filters and sorting) and **Bans**. A report opens with the player's note, everything else reported about the same device, and its actions: remove that device from the table, close the table, ban the device, or ban the account that opened the table. A banned device cannot sit at any table; a banned account cannot open one and is signed out. Bans stay until an admin lifts them on the Bans page. It is its own Railway service (`admin`) at that service's Railway address, and is never served from loochka.com.
 
 - There are two ways to sign in, and the page offers only the ones that are set up:
   - A username and password: `ADMIN_USERNAME` and `ADMIN_PASSWORD_HASH`. Make the hash with `npm run hash-password --prefix table`; the password itself is never on the server. Five wrong tries lock that address out for 15 minutes.
   - Google, for the accounts in `ADMIN_EMAILS` (comma-separated). It uses the same Google client as the app, so `https://<its Railway address>/auth/callback` has to be one of that client's redirect URIs.
 - It reads the same Postgres as the table service, over connections Postgres keeps read-only.
+- Its actions are calls to the table service's `/moderation` routes (`table/src/moderation.ts`), which own the live tables. Set `TABLE_URL` (the table service's address, e.g. its Railway private address) and `MODERATION_TOKEN` (at least 32 characters) on the admin service, and the same `MODERATION_TOKEN` on the table service. Without them the admin site still shows reports and bans, with the actions turned off, and the table service has no `/moderation` routes.
 - Sessions last 12 hours and live in memory, so a deploy signs everyone out.
 - `npm run dev --prefix admin` opens it on http://localhost:4010 with made-up reports and no real sign-in. `npm test --prefix admin` needs `docker compose up -d postgres`.
 

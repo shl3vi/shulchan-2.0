@@ -22,6 +22,9 @@ const sections = [
   ["legalChildrenTitle", "legalChildren"],
 ] as const;
 
+/** Google's own page on what its ad SDK does with data, which AdMob asks apps to point to. */
+const GOOGLE_PARTNER_DATA_URL = "https://policies.google.com/technologies/partner-sites";
+
 export default function LegalScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
@@ -60,6 +63,13 @@ export default function LegalScreen() {
             <Text style={[styles.copy, { textAlign: align }]}>{t(body)}</Text>
           </View>
         ))}
+        <Text
+          style={[styles.copy, styles.link, { textAlign: align, marginTop: 10 }]}
+          onPress={() => void Linking.openURL(GOOGLE_PARTNER_DATA_URL)}
+          accessibilityRole="link"
+        >
+          {t("adsGoogleData")}
+        </Text>
         <Text style={[styles.heading, { textAlign: align }]}>{t("legalAccessTitle")}</Text>
         <Text style={[styles.copy, { textAlign: align }]}>{t("legalAccess")}</Text>
         <Text style={[styles.copy, { textAlign: align }]}>

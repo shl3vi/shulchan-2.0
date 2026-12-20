@@ -3,6 +3,7 @@ import pg from "pg";
 import { createApp } from "../src/app.js";
 import { openDatabase } from "../src/db.js";
 import { passwordSignIn } from "../src/password.js";
+import type { BanKind, Moderator } from "../src/moderation.js";
 // The service whose `hash-password` makes the real hash, so the two can't drift apart.
 import { hashPassword } from "../../table/src/passwordHash.js";
 
@@ -33,6 +34,27 @@ export async function freshDatabase(name: string) {
       note text
     )
   `);
+  // The two tables moderation reads, as table/src/db.ts makes them.
+  await writer.query(`
+    CREATE TABLE tables (
+      id text PRIMARY KEY,
+      kind text NOT NULL,
+      record jsonb NOT NULL,
+      created_at timestamptz NOT NULL DEFAULT now(),
+      expires_at timestamptz NOT NULL,
+      updated_at timestamptz NOT NULL DEFAULT now()
+    )
+  `);
+  await writer.query(`
+    CREATE TABLE bans (
+      kind text NOT NULL CHECK (kind IN ('device', 'account')),
+      value text NOT NULL,
+      note text,
+      created_by text,
+      created_at timestamptz NOT NULL DEFAULT now(),
+      PRIMARY KEY (kind, value)
+    )
+  `);
   return { writer, url: url.toString() };
 }
 
@@ -50,11 +72,49 @@ export async function report(writer: pg.Client, fields: { id: string; reported: 
   ]);
 }
 
+/** An open table with these devices seated, as the table service stores it. */
+export async function openTable(writer: pg.Client, id: string, hostEmail: string, devices: string[]) {
+  const record = { v: 2, id, hostEmail, password: "123456", players: devices.map((personKey, seat) => ({ id: `p${seat}`, name: `P${seat}`, secret: "s", personKey, seat })), game: { kind: "poker" } };
+  await writer.query("INSERT INTO tables (id, kind, record, expires_at) VALUES ($1, 'poker', $2, now() + interval '30 minutes')", [id, JSON.stringify(record)]);
+}
+
+/**
+ * Stands in for the table service: it writes bans to the database, as the real one does, and remembers every call.
+ * It writes on its own connection, since the site's own is read-only.
+ */
+export function fakeModerator(url: string) {
+  const calls: unknown[][] = [];
+  const writer = new pg.Pool({ connectionString: url, max: 1 });
+  const moderator: Moderator = {
+    async closeTable(tableId) {
+      calls.push(["close", tableId]);
+      const closed = await writer.query("DELETE FROM tables WHERE id = $1", [tableId]);
+      return closed.rowCount ? { status: 200, body: { closed: true } } : { status: 404, body: { error: "Table not found" } };
+    },
+    async removeDevice(tableId, deviceId) {
+      calls.push(["remove", tableId, deviceId]);
+      return { status: 200, body: { removed: 1 } };
+    },
+    async ban(kind: BanKind, value, note, by) {
+      calls.push(["ban", kind, value, note, by]);
+      await writer.query("INSERT INTO bans (kind, value, note, created_by) VALUES ($1, lower($2), $3, $4) ON CONFLICT DO NOTHING", [kind, value, note ?? null, by]);
+      return { status: 200, body: { banned: true, seats: 0, tables: 0 } };
+    },
+    async unban(kind: BanKind, value) {
+      calls.push(["unban", kind, value]);
+      const removed = await writer.query("DELETE FROM bans WHERE kind = $1 AND value = lower($2)", [kind, value]);
+      return { status: 200, body: { removed: Boolean(removed.rowCount) } };
+    },
+  };
+  return { moderator, calls, end: () => writer.end() };
+}
+
 /** The real site with Google replaced: the one-time code is the email itself, and an empty one is a refusal. */
-export async function startSite(options: { url: string; admins: string[]; port?: number; signsInAs?: string; login?: { username: string; password: string } }) {
+export async function startSite(options: { url: string; admins: string[]; port?: number; signsInAs?: string; login?: { username: string; password: string }; moderator?: Moderator }) {
   const pool = openDatabase(options.url);
   const app = createApp({
     pool,
+    moderator: options.moderator ?? null,
     admins: new Set(options.admins),
     password: options.login ? passwordSignIn(options.login.username, await hashPassword(options.login.password)) : null,
     provider: {

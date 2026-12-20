@@ -116,3 +116,15 @@ button.button { border: 0; }
   .table-wrap table { min-width: 860px; }
   .filters label:not(.grow) { flex: 1 1 130px; }
 }
+
+.hint { margin: 8px 0 0; color: var(--muted); font-size: 13px; }
+.hint:empty { display: none; }
+.hint code { font-size: 12px; }
+.actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
+.quiet.danger { color: var(--danger); border-color: #f0b8b2; }
+.quiet.danger:disabled { color: #9a9fb5; border-color: #c9ccdc; }
+.ban-note { display: grid; gap: 4px; margin-top: 12px; font-size: 13px; color: var(--muted); max-width: 480px; }
+.ban-note input { height: 38px; padding: 0 10px; border: 1px solid #c9ccdc; border-radius: 8px; background: #fff; color: var(--ink); font-size: 15px; }
+.ban-form { padding: 12px 0 0; border: 0; }
+#bans .card + .card { margin-top: 16px; }
+#ban-rows tr { cursor: default; }

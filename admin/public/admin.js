@@ -27,6 +27,14 @@ function query() {
   return params;
 }
 
+/** A change. The answer's body is returned with its status, so the page can say what happened. */
+async function post(path, body) {
+  const response = await fetch(path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body ?? {}) });
+  if (response.status === 401) location.reload();
+  const answer = await response.json().catch(() => ({}));
+  return { ok: response.ok, status: response.status, body: answer };
+}
+
 async function get(path) {
   const response = await fetch(path);
   // The session ran out: the server answers the same address with the sign-in page.
@@ -214,6 +222,7 @@ async function loadReport(id) {
     ["Has sent", `${count(reporter.reports, "report", "reports")} about ${count(reporter.players, "player", "players")}`],
     ["Device ID", element("span", report.reporterKey, "id")],
   ]);
+  showActions(report, result.moderation);
   $("others").replaceChildren(...others.map(row));
   const more = reported.reports - 1 - others.length;
   $("others-message").textContent = !others.length ? "No other reports about this player." : more > 0 ? `${numberFormat.format(more)} older ones are not shown.` : "";
@@ -221,13 +230,162 @@ async function loadReport(id) {
   $("report-body").hidden = false;
 }
 
-/** Shows what the address says: the list, or one report. */
+// ---- Actions on a report: they go to the table service through this site's /api.
+
+let acting = null;
+
+function showActions(report, moderation) {
+  acting = { report, moderation };
+  const { table, deviceBanned, hostBanned, actions } = moderation;
+  $("actions-off").hidden = actions;
+  $("actions-result").textContent = "";
+  $("act-note").value = "";
+  facts($("table-facts"), [
+    ["Table", table.open ? "Open now" : "Closed"],
+    ["Reported player", table.open ? (table.seated ? "Still seated" : "Not seated") : "—"],
+    ["Opened by", table.hostEmail ? element("span", table.hostEmail, "id") : "—"],
+    ["Device", deviceBanned ? "Banned" : "Not banned"],
+    ...(table.hostEmail ? [["Host account", hostBanned ? "Banned" : "Not banned"]] : []),
+  ]);
+  $("act-remove").disabled = !actions || !table.seated;
+  $("act-close").disabled = !actions || !table.open;
+  $("act-ban-device").textContent = deviceBanned ? "Lift the device ban" : "Ban this device";
+  $("act-ban-device").disabled = !actions;
+  $("act-ban-host").hidden = !table.hostEmail;
+  $("act-ban-host").textContent = hostBanned ? "Lift the host’s account ban" : "Ban the host’s account";
+  $("act-ban-host").disabled = !actions || !table.hostEmail;
+}
+
+const ERRORS = { 404: "That table is already closed.", 409: "The debug table stays open: store reviewers use it.", 503: "Actions are off on this admin service." };
+
+async function act(question, path, body, done) {
+  if (!acting || !confirm(question)) return;
+  const buttons = [...document.querySelectorAll("#actions button")];
+  for (const button of buttons) button.disabled = true;
+  let result;
+  try {
+    result = await post(path, body);
+  } catch {
+    result = { ok: false, status: 0, body: {} };
+  }
+  const id = acting.report.id;
+  await loadReport(id);
+  $("actions-result").textContent = result.ok ? done(result.body) : ERRORS[result.status] ?? "That didn't work. Try again in a moment.";
+}
+
+const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+
+$("act-remove").addEventListener("click", () => {
+  const { report } = acting;
+  void act(`Remove ${report.reportedName} from table ${report.tableId}? The table gets a new password.`,
+    `/api/tables/${encodeURIComponent(report.tableId)}/remove`, { deviceId: report.reportedKey },
+    (body) => `Removed from ${plural(body.removed ?? 0, "seat", "seats")}.`);
+});
+$("act-close").addEventListener("click", () => {
+  const { report } = acting;
+  void act(`Close table ${report.tableId} for everyone at it?`, `/api/tables/${encodeURIComponent(report.tableId)}/close`, {},
+    () => "The table is closed.");
+});
+$("act-ban-device").addEventListener("click", () => {
+  const { report, moderation } = acting;
+  const note = $("act-note").value.trim();
+  if (moderation.deviceBanned) {
+    void act("Lift the ban on this device?", "/api/bans/remove", { kind: "device", value: report.reportedKey }, () => "The ban is lifted.");
+    return;
+  }
+  void act(`Ban the device ${report.reportedName} used? It leaves every table now and can't sit at one again.`,
+    "/api/bans", { kind: "device", value: report.reportedKey, ...(note ? { note } : {}) },
+    (body) => `Banned. Removed from ${plural(body.seats ?? 0, "seat", "seats")}.`);
+});
+$("act-ban-host").addEventListener("click", () => {
+  const { moderation } = acting;
+  const email = moderation.table.hostEmail;
+  const note = $("act-note").value.trim();
+  if (moderation.hostBanned) {
+    void act(`Lift the ban on ${email}?`, "/api/bans/remove", { kind: "account", value: email }, () => "The ban is lifted.");
+    return;
+  }
+  void act(`Ban ${email}? Their open tables close, they are signed out, and they can't open a table again.`,
+    "/api/bans", { kind: "account", value: email, ...(note ? { note } : {}) },
+    (body) => `Banned. ${plural(body.tables ?? 0, "table", "tables")} closed.`);
+});
+
+// ---- Bans
+
+const KINDS = { device: "Device", account: "Account" };
+
+async function loadBans() {
+  const turn = ++latest;
+  let result;
+  try {
+    result = await get("/api/bans");
+  } catch {
+    result = null;
+  }
+  if (turn !== latest) return;
+  const message = $("bans-message");
+  if (!result) {
+    $("ban-rows").replaceChildren();
+    $("bans-count").textContent = "";
+    message.textContent = "Couldn't load the bans. Refresh the page to try again.";
+    message.hidden = false;
+    return;
+  }
+  $("ban-form").querySelector("button").disabled = !result.actions;
+  $("ban-result").textContent = result.actions ? "" : "Actions are off: set TABLE_URL and MODERATION_TOKEN on the admin service.";
+  $("bans-count").textContent = result.bans.length === 1 ? "1 ban" : `${numberFormat.format(result.bans.length)} bans`;
+  $("ban-rows").replaceChildren(...result.bans.map((ban) => {
+    const line = element("tr");
+    const time = element("time", timeFormat.format(new Date(ban.createdAt)));
+    time.dateTime = ban.createdAt;
+    const lift = element("button", "Lift", "quiet");
+    lift.type = "button";
+    lift.disabled = !result.actions;
+    lift.addEventListener("click", async () => {
+      if (!confirm(`Lift the ban on ${ban.value}?`)) return;
+      const answer = await post("/api/bans/remove", { kind: ban.kind, value: ban.value }).catch(() => ({ ok: false }));
+      $("ban-result").textContent = answer.ok ? "The ban is lifted." : "That didn't work. Try again in a moment.";
+      void loadBans();
+    });
+    const note = element("div", ban.note ?? "", "preview");
+    note.dir = "auto";
+    line.append(cell(time), cell(element("span", KINDS[ban.kind] ?? ban.kind, "tag")), cell(element("span", ban.value, "id")), cell(note), cell(ban.createdBy ?? ""), cell(lift));
+    return line;
+  }));
+  message.textContent = result.bans.length ? "" : "Nobody is banned.";
+  message.hidden = !message.textContent;
+}
+
+$("ban-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const form = new FormData(event.target);
+  const kind = form.get("kind");
+  const value = String(form.get("value")).trim();
+  const note = String(form.get("note")).trim();
+  if (!value || !confirm(`Ban ${value}?`)) return;
+  const answer = await post("/api/bans", { kind, value, ...(note ? { note } : {}) }).catch(() => ({ ok: false, status: 0 }));
+  $("ban-result").textContent = answer.ok
+    ? "Banned."
+    : answer.status === 400 ? (kind === "device" ? "A device ID looks like 3f2a91c7-bbbb-4bbb-8bbb-bbbbbbbbbbbb." : "Enter the account’s email.") : "That didn't work. Try again in a moment.";
+  if (answer.ok) event.target.reset();
+  void loadBans();
+});
+
+/** Shows what the address says: the list, one report, or the bans. */
 function show() {
   const id = /^\/reports\/([^/]+)$/.exec(location.pathname)?.[1];
-  $("list").hidden = Boolean(id);
+  const bans = location.pathname === "/bans";
+  $("list").hidden = Boolean(id) || bans;
   $("report").hidden = !id;
-  document.title = `${id ? "Report" : "Reports"} · LOOCHKA admin`;
+  $("bans").hidden = !bans;
+  for (const link of document.querySelectorAll(".nav-link")) {
+    const here = new URL(link.href).pathname === (bans ? "/bans" : "/");
+    if (here) link.setAttribute("aria-current", "page");
+    else link.removeAttribute("aria-current");
+  }
+  document.title = `${id ? "Report" : bans ? "Bans" : "Reports"} · LOOCHKA admin`;
   if (id) return loadReport(decodeURIComponent(id));
+  if (bans) return loadBans();
   return load();
 }
 

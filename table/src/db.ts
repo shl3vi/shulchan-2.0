@@ -54,6 +54,18 @@ export async function connectPostgres() {
   `);
   // What the player wrote, if anything. The length is checked on the way in (reportNote.ts) and held here as well.
   await pool.query("ALTER TABLE reports ADD COLUMN IF NOT EXISTS note text CHECK (char_length(note) <= 300)");
+  // Who may not play: a device (the app's own device ID, as in reports and blocks) or an account (a host's email).
+  // Written only by the moderation routes (moderation.ts), and kept until an admin lifts the ban.
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS bans (
+      kind text NOT NULL CHECK (kind IN ('device', 'account')),
+      value text NOT NULL,
+      note text CHECK (char_length(note) <= 300),
+      created_by text,
+      created_at timestamptz NOT NULL DEFAULT now(),
+      PRIMARY KEY (kind, value)
+    )
+  `);
   // A host's sign-in on one device. Only a hash of the token is kept, so a copy of the database cannot sign anyone in.
   await pool.query(`
     CREATE TABLE IF NOT EXISTS host_sessions (

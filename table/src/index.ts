@@ -13,6 +13,7 @@ import { engineToken } from "./engines.js";
 import { allGames } from "./games/index.js";
 import { allowedOrigins, cors, rateLimit } from "./http.js";
 import { router } from "./routes.js";
+import { moderationRouter } from "./moderation.js";
 import { attachCluster } from "./cluster.js";
 import { startIdleWatch, stopIdleWatch } from "./idleWatch.js";
 import { closeTablesThrough } from "./closeTable.js";
@@ -232,6 +233,8 @@ app.get("/api/config", (req, res) => {
   res.json(publicConfigFor(regionOf(req.query.region)));
 });
 app.use("/api/games", router);
+// For the admin site only, with MODERATION_TOKEN. See moderation.ts.
+app.use("/moderation", moderationRouter());
 
 for (const debug of debugConfigs()) {
   app.use(`/dev/${debug.debug.path}`, debugRouter(debug));
