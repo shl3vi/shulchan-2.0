@@ -3,6 +3,7 @@ import { readAdmins } from "./auth.js";
 import { openDatabase } from "./db.js";
 import { google } from "./google.js";
 import { readPasswordSignIn } from "./password.js";
+import { readModerator } from "./moderation.js";
 
 function required(name: string) {
   const value = process.env[name]?.trim();
@@ -16,9 +17,13 @@ const admins = readAdmins(process.env.ADMIN_EMAILS);
 const password = readPasswordSignIn(process.env);
 if (admins.size === 0 && !password) console.warn("Nobody can sign in: set ADMIN_EMAILS, or ADMIN_USERNAME and ADMIN_PASSWORD_HASH");
 
+const moderator = readModerator(process.env);
+if (!moderator) console.warn("Moderation actions are off: set TABLE_URL and MODERATION_TOKEN");
+
 const pool = openDatabase(required("DATABASE_URL"));
 const app = createApp({
   pool,
+  moderator,
   admins,
   password,
   provider: google({

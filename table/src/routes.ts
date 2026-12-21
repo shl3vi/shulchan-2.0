@@ -12,6 +12,7 @@ import { reportError, reportCaught } from "./events/report.js";
 import { sameSecret, seatedCount, tablePassword } from "./players.js";
 import { clearPasswordFailures, noteWrongPassword, passwordRetryAfter } from "./password.js";
 import { closeTable } from "./closeTable.js";
+import { isBanned } from "./moderation.js";
 import { HostTableLimit, insertHostTable, openHostTables, publishTable, readTable, RECORD_VERSION, TableNotFound, withTable, type TableRecord } from "./store.js";
 
 export const router = Router();
@@ -27,6 +28,10 @@ router.post("/", async (req, res) => {
   if (!host) {
     reportError({ area: "auth", route: "create" });
     res.status(401).json({ error: "Sign in to open a table", code: REFUSAL.signInNeeded });
+    return;
+  }
+  if (await isBanned("account", host.email)) {
+    res.status(403).json({ error: "This account is banned", code: REFUSAL.banned });
     return;
   }
   const kind = requestedKind(req.body);
@@ -110,6 +115,7 @@ router.post("/:id/join", async (req, res) => {
     return;
   }
   try {
+    if (await isBanned("device", personKey)) throw new JoinRefused(403, "This device is banned", REFUSAL.banned);
     const retry = await passwordRetryAfter(id, ip).catch(() => 0);
     if (retry > 0) throw new JoinRefused(429, "Too many password attempts", REFUSAL.passwordAttempts, retry);
     const joined = await withTable(id, async (table) => {

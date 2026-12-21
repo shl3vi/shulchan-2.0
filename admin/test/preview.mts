@@ -1,6 +1,6 @@
 /** `npm run dev`: the admin site on this computer, with made-up reports, support messages and a sign-in that always works.
  * Or sign in as `preview` with the password `preview-only`. */
-import { freshDatabase, report, startSite, supportMessage } from "./site.mjs";
+import { fakeModerator, freshDatabase, openTable, report, startSite, supportMessage } from "./site.mjs";
 
 const names = ["Dana", "יוסי כהן", "Иван", "محمد", "<b>bold</b>", "100% real", "Maya_L", "Noa", "Ana Sofía", "A name of 24 characters"];
 const notes = [
@@ -38,7 +38,10 @@ for (let i = 0; i < 64; i++) {
     at: new Date(Date.now() - i * 9.1 * 60 * 60 * 1000).toISOString(),
   });
 }
+// The table of the first report is still open, with the reported device seated, so the actions have something to do.
+await openTable(writer, `${48213 % 900000 + 100000}`, "host@example.com", [key(0), key(1)]);
 await writer.end();
+const { moderator } = fakeModerator(url);
 const port = Number(process.env.PORT ?? 4010);
-await startSite({ url, admins: ["admin@example.com"], port, signsInAs: "admin@example.com", login: { username: "preview", password: "preview-only" } });
+await startSite({ url, admins: ["admin@example.com"], port, signsInAs: "admin@example.com", moderator, login: { username: "preview", password: "preview-only" } });
 console.log(`Admin preview on http://localhost:${port}`);

@@ -3,7 +3,7 @@ import { after, before, test } from "node:test";
 import { readAdmins } from "../src/auth.js";
 import { readIdToken } from "../src/google.js";
 import { readPasswordSignIn } from "../src/password.js";
-import { freshDatabase, report, startSite, supportMessage } from "./site.mjs";
+import { fakeModerator, freshDatabase, openTable, report, startSite, supportMessage } from "./site.mjs";
 
 const ADMIN = "admin@example.com";
 let site: Awaited<ReturnType<typeof startSite>>;
@@ -40,6 +40,7 @@ before(async () => {
   await report(writer, { id: "mid", reported: "100% me", reason: "microphone", at: "2026-12-02T10:00:00Z", key: "deadbeef-bbbb-4bbb-8bbb-bbbbbbbbbbbb" });
   await supportMessage(writer, { id: "first", name: "Dana", email: "dana@example.com", message: "It froze at 50%", at: "2026-12-01T10:00:00Z" });
   await supportMessage(writer, { id: "second", name: "avi", email: "z@example.com", category: "suggestion", message: SUPPORT_TEXT, at: "2026-12-02T10:00:00Z" });
+  await openTable(writer, "777", "Host@Example.com", ["22222222-bbbb-4bbb-8bbb-bbbbbbbbbbbb"]);
   await writer.end();
   site = await startSite({ url, admins: [ADMIN], login: LOGIN });
   session = cookieOf(await signIn(ADMIN), "__Host-admin");
@@ -212,4 +213,59 @@ test("support messages list, filter and open on their own", async () => {
 
 test("the database refuses writes from this service", async () => {
   await assert.rejects(site.pool.query("DELETE FROM reports"), /read-only transaction/);
+});
+
+const DEVICE = "22222222-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
+const send = (base: string, path: string, cookie: string, body: unknown, type = "application/json") =>
+  fetch(`${base}${path}`, { method: "POST", headers: { cookie, "content-type": type }, body: typeof body === "string" ? body : JSON.stringify(body) });
+
+test("without the table service set up, a report shows its table but offers no actions", async () => {
+  const found = (await (await open("/api/reports/new", session)).json()) as any;
+  assert.deepEqual(found.moderation, {
+    table: { open: true, hostEmail: "Host@Example.com", seated: true },
+    deviceBanned: false,
+    hostBanned: false,
+    actions: false,
+  });
+  assert.equal((await send(site.address, "/api/tables/777/close", session, {})).status, 503);
+  assert.deepEqual(await (await open("/api/bans", session)).json(), { bans: [], actions: false });
+});
+
+test("an admin can remove a player, ban and lift a ban, and close the table", async () => {
+  const fake = fakeModerator(url);
+  const acting = await startSite({ url, admins: [ADMIN], moderator: fake.moderator });
+  try {
+    const mine = cookieOf(await fetch(`${acting.address}/auth/google`, { redirect: "manual" }).then(async (started) => {
+      const state = cookieOf(started, "__Host-admin-state");
+      return fetch(`${acting.address}/auth/callback?${new URLSearchParams({ state: state.split("=")[1]!, code: ADMIN })}`, { redirect: "manual", headers: { cookie: state } });
+    }), "__Host-admin");
+    const report = async () => ((await (await fetch(`${acting.address}/api/reports/new`, { headers: { cookie: mine } })).json()) as any).moderation;
+
+    assert.equal((await send(acting.address, "/api/tables/777/remove", "", { deviceId: DEVICE })).status, 401, "signed in only");
+    assert.equal((await send(acting.address, "/api/tables/777/remove", mine, { deviceId: "not-a-device" })).status, 400);
+    assert.equal((await send(acting.address, "/api/tables/777/remove", mine, `deviceId=${DEVICE}`, "application/x-www-form-urlencoded")).status, 400, "another site's form can't act");
+    assert.equal((await send(acting.address, "/api/tables/777/remove", mine, { deviceId: DEVICE })).status, 200);
+
+    assert.equal((await send(acting.address, "/api/bans", mine, { kind: "device", value: DEVICE, note: "Shouting" })).status, 200);
+    assert.equal((await send(acting.address, "/api/bans", mine, { kind: "account", value: "Host@Example.com" })).status, 200);
+    assert.equal((await send(acting.address, "/api/bans", mine, { kind: "device", value: "x" })).status, 400);
+    assert.equal((await report()).deviceBanned, true);
+    assert.equal((await report()).hostBanned, true);
+    const bans = ((await (await fetch(`${acting.address}/api/bans`, { headers: { cookie: mine } })).json()) as any);
+    assert.equal(bans.actions, true);
+    assert.deepEqual(bans.bans.map((ban: any) => [ban.kind, ban.value, ban.createdBy]).sort(), [["account", "host@example.com", ADMIN], ["device", DEVICE, ADMIN]]);
+
+    assert.equal((await send(acting.address, "/api/bans/remove", mine, { kind: "account", value: "host@example.com" })).status, 200);
+    assert.equal((await report()).hostBanned, false);
+
+    assert.equal((await send(acting.address, "/api/tables/777/close", mine, {})).status, 200);
+    assert.equal((await send(acting.address, "/api/tables/777/close", mine, {})).status, 404, "the table service's answer comes back");
+    assert.deepEqual((await report()).table, { open: false, hostEmail: null, seated: false });
+    assert.deepEqual(fake.calls.map((call) => call[0]), ["remove", "ban", "ban", "unban", "close", "close"]);
+    assert.deepEqual(fake.calls[1], ["ban", "device", DEVICE, "Shouting", ADMIN]);
+    assert.match(await (await fetch(`${acting.address}/bans`, { headers: { cookie: mine } })).text(), /Ban a device or an account/);
+  } finally {
+    await acting.close();
+    await fake.end();
+  }
 });

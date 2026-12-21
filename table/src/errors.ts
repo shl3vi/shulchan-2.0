@@ -46,6 +46,8 @@ export const REFUSAL = {
   wrongPassword: "wrong-password",
   passwordAttempts: "password-attempts",
   tableFull: "table-full",
+  /** The device or account was banned by an admin, after a report. */
+  banned: "banned",
   /** Reading a table needs a seat or the password. */
   seatNeeded: "seat-needed",
   videoOff: "video-off",

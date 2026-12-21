@@ -43,7 +43,7 @@ FOUR GAMES
 • Rummy Tiles: runs, groups and a table you can rework, for two to four players.
 
 HOW IT WORKS
-1. Sign in with Google or Apple and open a table.
+1. Sign in with Google and open a table.
 2. Share it: every table gets its own ID and password, sent as one link.
 3. Friends open the link and sit down. They don't need an account.
 4. Play. The table keeps the chips, the score and every move.
@@ -87,7 +87,7 @@ LOOCHKA הוא שולחן משחק פרטי בטלפון. בוחרים משחק,
 • רמי: רצפים, קבוצות ושולחן שאפשר לסדר מחדש, לשניים עד ארבעה.
 
 איך זה עובד
-1. מתחברים עם Google או Apple ופותחים שולחן.
+1. מתחברים עם Google ופותחים שולחן.
 2. משתפים: לכל שולחן מזהה וסיסמה משלו, שנשלחים כקישור אחד.
 3. החברים פותחים את הקישור ומתיישבים, בלי חשבון.
 4. משחקים. השולחן שומר את האסימונים, הניקוד וכל מהלך.
@@ -122,7 +122,7 @@ CUATRO JUEGOS
 • Rummy Tiles: escaleras, grupos y una mesa que puedes reordenar, para dos a cuatro jugadores.
 
 CÓMO FUNCIONA
-1. Entra con Google o Apple y abre una mesa.
+1. Entra con Google y abre una mesa.
 2. Compártela: cada mesa tiene su propio ID y contraseña, enviados en un solo enlace.
 3. Tus amigos abren el enlace y se sientan. No necesitan cuenta.
 4. A jugar. La mesa guarda las fichas, los puntos y cada jugada.
@@ -155,7 +155,7 @@ LOOCHKA — это закрытый игровой стол в вашем тел
 • Румми: ряды, группы и стол, который можно перестраивать, для двух–четырёх игроков.
 
 КАК ЭТО РАБОТАЕТ
-1. Войдите через Google или Apple и откройте стол.
+1. Войдите через Google и откройте стол.
 2. Поделитесь: у каждого стола свой ID и пароль, они отправляются одной ссылкой.
 3. Друзья открывают ссылку и садятся за стол. Аккаунт им не нужен.
 4. Играйте. Стол хранит фишки, счёт и каждый ход.
@@ -188,7 +188,7 @@ LOOCHKA طاولة لعب خاصة على هاتفك. اختر لعبة، وأر
 • رامي: متتاليات ومجموعات وطاولة يمكنك إعادة ترتيبها، من لاعبَين إلى أربعة.
 
 كيف تعمل
-1. سجّل الدخول بحساب Google أو Apple وافتح طاولة.
+1. سجّل الدخول بحساب Google وافتح طاولة.
 2. شاركها: لكل طاولة معرّف وكلمة مرور خاصان بها، يُرسلان في رابط واحد.
 3. يفتح أصدقاؤك الرابط ويجلسون. لا يحتاجون إلى حساب.
 4. العبوا. تحفظ الطاولة الرقائق والنقاط وكل حركة.
@@ -221,10 +221,18 @@ LOOCHKA طاولة لعب خاصة على هاتفك. اختر لعبة، وأر
 `https://loochka.com/privacy`
 
 ### App access
-Choose **All or some functionality is restricted**, and add one instruction set:
+Choose **All or some functionality is restricted**, and add two instruction sets.
+
+The first, for opening a table:
+
+- Name: `Open a table (review account)`
+- Instructions: *On the home screen tap Create a new table. Under Sign in with Google, enter the username and password below in the Username and Password fields and sign in. This account is only for review: deleting it in Settings → Account empties it, and it is ready again for the next review.*
+- Username / password fields: the review account, `REVIEW_ACCOUNT_USERNAME` and its password (Railway keeps only the hash in `REVIEW_ACCOUNT_PASSWORD_HASH`, so take the password from where you stored it).
+
+The second, for joining one:
 
 - Name: `Join a demo table`
-- Instructions: *Joining a table needs no account. On the home screen tap Join a table and enter the table ID and password below. Opening a new table needs a Google or Apple sign-in, which reviewers can do with any Google account.*
+- Instructions: *Joining a table needs no account. On the home screen tap Join a table and enter the table ID and password below.*
 - Username / password fields: the production debug poker table's ID and its 6-digit password (`DEBUG_TABLE_ID` and `DEBUG_TABLE_PASSWORD` in Railway). Keep that table open; reviewers may come back weeks later.
 
 ### Ads
@@ -265,21 +273,23 @@ Overview questions:
 | Is all collected data encrypted in transit? | Yes (HTTPS and secure WebSockets; video over LiveKit's encrypted transport) |
 | Do you provide a way for users to request that their data is deleted? | Yes: in the app (Settings → Account) and at https://loochka.com/account |
 
-Data types (Railway, Cloudflare, LiveKit and PostHog process data on LOOCHKA's behalf, so they are **collected**, not **shared**. Only AdMob counts as sharing):
+Data types (Railway, Cloudflare, LiveKit and PostHog process data on LOOCHKA's behalf, so they are **collected**, not **shared**. Only AdMob counts as sharing: the Google Mobile Ads SDK sends its own data to Google. Its rows follow Google's [data disclosure for the Google Mobile Ads SDK](https://developers.google.com/admob/android/privacy/play-data-disclosure); check that page again before you submit, in case Google changed it):
 
 | Data type | Collected | Shared | Ephemeral | Required or optional | Purposes |
 | --- | --- | --- | --- | --- | --- |
-| Personal info → Name | Yes | No | No | Optional (only hosts sign in) | App functionality, Account management |
+| Personal info → Name (the name a player types to sit at a table, and the Google or Apple name of a host) | Yes | No | No | Required (a seat needs a name) | App functionality, Account management, Fraud prevention, security and compliance |
 | Personal info → Email address | Yes | No | No | Optional (only hosts sign in) | App functionality, Account management |
+| Personal info → User IDs (the Google or Apple account ID, or the username, of a host) | Yes | No | No | Optional (only hosts sign in) | App functionality, Account management |
+| Location → Approximate location (the ad SDK estimates it from the IP address) | Yes | **Yes** (Google AdMob) | No | Required | Advertising or marketing, Analytics |
 | Photos and videos → Videos (live camera) | Yes | No | **Yes** | Optional | App functionality |
 | Audio → Voice or sound recordings (live mic) | Yes | No | **Yes** | Optional | App functionality |
-| App activity → App interactions | Yes | No | No | Required | Analytics |
+| App activity → App interactions (table events on our side; ad views and taps in the ad SDK) | Yes | **Yes** (Google AdMob) | No | Required | Analytics, Advertising or marketing |
 | App activity → Other user-generated content (the optional note on a player report) | Yes | No | No | Optional | App functionality, Fraud prevention, security and compliance |
 | App info and performance → Crash logs | Yes | No | No | Required | Analytics |
-| App info and performance → Diagnostics | Yes | No | No | Required | Analytics |
-| Device or other IDs → Device or other IDs (advertising ID) | Yes | **Yes** (Google AdMob) | No | Required | Advertising or marketing, Analytics |
+| App info and performance → Diagnostics (our error counts; the ad SDK's own diagnostics) | Yes | **Yes** (Google AdMob) | No | Required | Analytics, Advertising or marketing |
+| Device or other IDs → Device or other IDs (the app's own device ID, used for blocks, reports and bans; the advertising ID, used by the ad SDK) | Yes | **Yes** (Google AdMob, advertising ID only) | No | Required | App functionality, Fraud prevention, security and compliance, Advertising or marketing, Analytics |
 
-Do not declare: location, contacts, messages, files, calendar, health, financial info, web history, installed apps.
+Do not declare: precise location, contacts, messages, files, calendar, health, financial info, web history, installed apps.
 
 ### Advertising ID
 **Yes**, the app uses the advertising ID (the Google Mobile Ads SDK adds the `AD_ID` permission). Purposes: Advertising or marketing, Analytics.
@@ -291,7 +301,7 @@ No, none, and No.
 **No.** Chips have no value and cannot be bought or cashed out.
 
 ### Foreground service permissions
-The app's own manifest no longer asks for one: `expo-audio` background playback is turned off. If the console still asks after the first upload, the LiveKit SDK adds a plain `FOREGROUND_SERVICE` permission with no type. Answer that the app has no foreground service tasks.
+The app has none. `expo-audio` background playback is off, the screen-sharing service the WebRTC library declares is removed from the manifest (`client/plugins/withoutScreenShareService.js`), and `FOREGROUND_SERVICE` is in `blockedPermissions`. If the console still asks after the first upload, open the bundle in App bundle explorer, see which permission it lists, and add it to `blockedPermissions` in `client/app.json`.
 
 ## 5. Testing and release
 
