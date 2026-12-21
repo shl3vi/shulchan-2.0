@@ -1,0 +1,6 @@
+{
+  "ios": {
+    "NSCameraUsageDescription": "היושבים בשולחן רואים את המצלמה שלכם בשידור חי. LOOCHKA לא מקליטה ולא שומרת אותה.",
+    "NSMicrophoneUsageDescription": "היושבים בשולחן שומעים אתכם בשידור חי. LOOCHKA לא מקליטה ולא שומרת את זה."
+  }
+}

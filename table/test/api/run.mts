@@ -128,6 +128,7 @@ try {
     GOOGLE_OAUTH_CLIENT_ID: "test-client.apps.googleusercontent.com",
     GOOGLE_OAUTH_SECRET: "test-secret",
     GOOGLE_OAUTH_REDIRECT_URI: `http://127.0.0.1:${ports.table}/auth/callback`,
+    APPLE_TEAM_ID: "TEAM123456",
     // No analytics, no video, no debug table, no upstream sign-in.
     POSTHOG_API_KEY: "",
     LIVEKIT_URL: "",

@@ -1,0 +1,6 @@
+{
+  "ios": {
+    "NSCameraUsageDescription": "يرى الجالسون إلى طاولتك كاميرتك مباشرة. LOOCHKA لا تسجّلها ولا تخزّنها.",
+    "NSMicrophoneUsageDescription": "يسمعك الجالسون إلى طاولتك مباشرة. LOOCHKA لا تسجّل ذلك ولا تخزّنه."
+  }
+}

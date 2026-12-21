@@ -159,6 +159,33 @@ test("only the admin removes a player, and the removed player's password stops w
   assert.equal(rejoin.status, 403);
 });
 
+for (const kind of ["backgammon", "dice", "tiles"]) {
+  test(`${kind}: the admin removes a player mid-game, and the table goes on without them`, async () => {
+    const { table, admin, others } = await tableWith(kind === "backgammon" ? ["Bob"] : ["Bob", "Carol"], { kind });
+    const bob = others[0]!;
+    const adminPhone = await phone(table, admin);
+    const bobPhone = await phone(table, bob);
+    if (kind !== "backgammon") {
+      const started = adminPhone.next("state", (state) => state.status.phase === "playing");
+      adminPhone.socket.emit("move", { type: "start" });
+      await started;
+    }
+    assert.equal(adminPhone.state.status.phase, "playing");
+
+    const kicked = waitFor(bobPhone.socket, "kicked");
+    const sees = adminPhone.next("state", (state) => state.players.every((p: { id: string }) => p.id !== bob.id));
+    adminPhone.socket.emit("remove-player", { playerId: bob.id });
+    await kicked;
+    const after = await sees;
+    assert.notEqual(after.password, table.password);
+    assert.equal(after.status.phase, kind === "backgammon" ? "waiting" : "playing");
+    assert.equal(after.status.toAct.includes(bob.id), false, "nobody waits for the removed player");
+    // Someone else can take the seat with the new password.
+    const dana = await join({ ...table, password: after.password }, "Dana");
+    assert.ok((await snapshot(table, dana)).json.players.some((p: { id: string }) => p.id === dana.id));
+  });
+}
+
 test("the admin can hand admin to an app player, not to a browser guest", async () => {
   const { table, admin, others: [bob] } = await tableWith(["Bob"]);
   const guest = await join(table, "Guest", {}, { headers: { origin: "https://loochka.com" } });

@@ -160,6 +160,7 @@ export function useDice(onChange?: (change: DiceChange) => void) {
       dismissError: session.dismissError,
       setPaused: session.setPaused,
       leave: session.leave,
+      removePlayer: session.removePlayer,
     },
   };
 }

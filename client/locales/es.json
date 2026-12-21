@@ -1,0 +1,6 @@
+{
+  "ios": {
+    "NSCameraUsageDescription": "Quienes están en tu mesa ven tu cámara en directo. LOOCHKA no la graba ni la guarda.",
+    "NSMicrophoneUsageDescription": "Quienes están en tu mesa te oyen en directo. LOOCHKA no lo graba ni lo guarda."
+  }
+}

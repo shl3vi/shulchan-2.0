@@ -277,14 +277,14 @@ Data types (Railway, Cloudflare, LiveKit and PostHog process data on LOOCHKA's b
 
 | Data type | Collected | Shared | Ephemeral | Required or optional | Purposes |
 | --- | --- | --- | --- | --- | --- |
-| Personal info → Name (the name a player types to sit at a table, and the Google or Apple name of a host) | Yes | No | No | Required (a seat needs a name) | App functionality, Account management, Fraud prevention, security and compliance |
-| Personal info → Email address | Yes | No | No | Optional (only hosts sign in) | App functionality, Account management |
+| Personal info → Name (the name a player types to sit at a table, the Google or Apple name of a host, and the name on a support message) | Yes | No | No | Required (a seat needs a name) | App functionality, Account management, Fraud prevention, security and compliance |
+| Personal info → Email address (of a host, and the one on a support message) | Yes | No | No | Optional (only hosts sign in or people who write to support) | App functionality, Account management |
 | Personal info → User IDs (the Google or Apple account ID, or the username, of a host) | Yes | No | No | Optional (only hosts sign in) | App functionality, Account management |
 | Location → Approximate location (the ad SDK estimates it from the IP address) | Yes | **Yes** (Google AdMob) | No | Required | Advertising or marketing, Analytics |
 | Photos and videos → Videos (live camera) | Yes | No | **Yes** | Optional | App functionality |
 | Audio → Voice or sound recordings (live mic) | Yes | No | **Yes** | Optional | App functionality |
 | App activity → App interactions (table events on our side; ad views and taps in the ad SDK) | Yes | **Yes** (Google AdMob) | No | Required | Analytics, Advertising or marketing |
-| App activity → Other user-generated content (the optional note on a player report) | Yes | No | No | Optional | App functionality, Fraud prevention, security and compliance |
+| App activity → Other user-generated content (the optional note on a player report, and what someone writes to support) | Yes | No | No | Optional | App functionality, Fraud prevention, security and compliance |
 | App info and performance → Crash logs | Yes | No | No | Required | Analytics |
 | App info and performance → Diagnostics (our error counts; the ad SDK's own diagnostics) | Yes | **Yes** (Google AdMob) | No | Required | Analytics, Advertising or marketing |
 | Device or other IDs → Device or other IDs (the app's own device ID, used for blocks, reports and bans; the advertising ID, used by the ad SDK) | Yes | **Yes** (Google AdMob, advertising ID only) | No | Required | App functionality, Fraud prevention, security and compliance, Advertising or marketing, Analytics |

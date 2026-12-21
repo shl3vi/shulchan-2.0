@@ -57,6 +57,7 @@ function tilesSeats({
   return lineup.map((player) => {
     const seat = seated.find((entry) => entry.id === player.id);
     const track = tracks.get(player.id);
+    const openSeat = seat && seat.id !== youId ? () => onSeat(seat) : undefined;
     return {
       id: player.id,
       label: player.id === youId ? t("tlYou") : player.name,
@@ -66,7 +67,8 @@ function tilesSeats({
       active: currentId === player.id,
       winner: winners.includes(player.id),
       gone: player.left || (started && !seat),
-      onLongPress: seat && seat.id !== youId ? () => onSeat(seat) : undefined,
+      onPress: openSeat,
+      onLongPress: openSeat,
     };
   });
 }
@@ -478,6 +480,7 @@ export function TilesScreen({ credentials }: { credentials: Credentials }) {
                     targetId={seatSheet.id}
                     targetName={seatSheet.name}
                     blocked={seatSheet.blocked === true}
+                    onRemove={isAdmin ? () => m.table.removePlayer(seatSheet.id) : undefined}
                     onClose={() => setSeatSheet(null)}
                   />
                 </>

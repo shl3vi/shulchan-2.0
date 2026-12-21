@@ -24,13 +24,16 @@ import { ConfirmDialog } from "@/ui/ConfirmDialog";
 import { openRules } from "@/table/openRules";
 
 /**
- * True when the stage is too short for the dice cup, its "Tap to roll" line and the camera and mic buttons to
- * stand one above the other: a phone browser with the "Get the app" bar open. The seats, the board at 360 wide and
+ * How much too short the stage is for the dice cup, its "Tap to roll" line and the camera and mic buttons to
+ * stand one above the other. Above 0 it is a phone browser with the "Get the app" bar open. The seats, the board at 360 wide and
  * the gaps take 617; a wider stage has a taller board.
  */
-function cupNeedsRoom(width: number, height: number) {
-  return height < 617 + (Math.min(width, 520) - 360) * 0.64;
+function roomMissing(width: number, height: number) {
+  return 617 + (Math.min(width, 520) - 360) * 0.64 - height;
 }
+
+/** Missing this much, the cup itself would leave the screen, so the seats shrink: an iPhone app's small window on an iPad. */
+const TINY = 70;
 
 /**
  * The flat (2D) backgammon table. It draws what `useBackgammon` holds and sends intents back
@@ -44,7 +47,9 @@ export function BackgammonScreen({ credentials }: { credentials: Credentials }) 
   const [logOpen, setLogOpen] = useState(false);
   const [confirmRestart, setConfirmRestart] = useState(false);
   const [seat, setSeat] = useState(false);
-  const [short, setShort] = useState(false);
+  const [missing, setMissing] = useState(0);
+  const short = missing > 0;
+  const tiny = missing > TINY;
   const [rolling, setRolling] = useState(false);
   const [cupFaces, setCupFaces] = useState<number[]>([]);
   const showAd = useTableAdAllowed(false);
@@ -131,7 +136,7 @@ export function BackgammonScreen({ credentials }: { credentials: Credentials }) 
         style={styles.stage}
         onLayout={(event) => {
           const { width, height } = event.nativeEvent.layout;
-          setShort(cupNeedsRoom(width, height));
+          setMissing(roomMissing(width, height));
         }}
       >
         <RoomLight />
@@ -143,6 +148,7 @@ export function BackgammonScreen({ credentials }: { credentials: Credentials }) 
                 video={topVideo}
                 celebrate={won && game.winner !== myColor}
                 attention={seatAttention(actor, myColor, false)}
+                small={tiny}
               />
             </Pressable>
           </View>
@@ -180,6 +186,7 @@ export function BackgammonScreen({ credentials }: { credentials: Credentials }) 
               nameAbove
               celebrate={won && game.winner === myColor}
               attention={seatAttention(actor, myColor, true)}
+              small={tiny}
             />
           </View>
         </View>
@@ -268,6 +275,7 @@ export function BackgammonScreen({ credentials }: { credentials: Credentials }) 
                   targetId={otherId}
                   targetName={otherName}
                   blocked={otherBlocked}
+                  onRemove={isAdmin ? () => m.table.removePlayer(otherId) : undefined}
                   onClose={() => setSeat(false)}
                 />
               ) : null}

@@ -219,6 +219,13 @@ test("public pages, config and the join page answer", async () => {
   assert.doesNotMatch(injected.text, /<script>alert\(1\)<\/script>/);
 });
 
+test("an iPhone with the app is told that share links, and only they, open it", async () => {
+  const file = await call("/.well-known/apple-app-site-association", { redirect: "manual" });
+  assert.equal(file.status, 200);
+  assert.match(file.headers.get("content-type") ?? "", /^application\/json/);
+  assert.deepEqual(file.json, { applinks: { details: [{ appIDs: ["TEAM123456.com.loochka"], components: [{ "/": "/join" }] }] } });
+});
+
 test("one address gets a fixed number of requests a minute, and /health is not counted", async () => {
   const ip = newIp();
   // The test server runs with RATE_LIMIT=30.

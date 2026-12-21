@@ -381,7 +381,8 @@ async function loadMessage(id) {
 
 const KINDS = { device: "Device", account: "Account" };
 
-async function loadBans() {
+/** `said` is what the last action did, shown over the fresh list. */
+async function loadBans(said = "") {
   const turn = ++latest;
   let result;
   try {
@@ -399,7 +400,7 @@ async function loadBans() {
     return;
   }
   $("ban-form").querySelector("button").disabled = !result.actions;
-  $("ban-result").textContent = result.actions ? "" : "Actions are off: set TABLE_URL and MODERATION_TOKEN on the admin service.";
+  $("ban-result").textContent = result.actions ? said : "Actions are off: set TABLE_URL and MODERATION_TOKEN on the admin service.";
   $("bans-count").textContent = count(result.bans.length, "ban", "bans");
   $("ban-rows").replaceChildren(...result.bans.map((ban) => {
     const line = element("tr");
@@ -411,8 +412,7 @@ async function loadBans() {
     lift.addEventListener("click", async () => {
       if (!confirm(`Lift the ban on ${ban.value}?`)) return;
       const answer = await post("/api/bans/remove", { kind: ban.kind, value: ban.value }).catch(() => ({ ok: false }));
-      $("ban-result").textContent = answer.ok ? "The ban is lifted." : "That didn't work. Try again in a moment.";
-      void loadBans();
+      void loadBans(answer.ok ? "The ban is lifted." : "That didn't work. Try again in a moment.");
     });
     const note = element("div", ban.note ?? "", "preview");
     note.dir = "auto";
@@ -431,11 +431,11 @@ $("ban-form").addEventListener("submit", async (event) => {
   const note = String(form.get("note")).trim();
   if (!value || !confirm(`Ban ${value}?`)) return;
   const answer = await post("/api/bans", { kind, value, ...(note ? { note } : {}) }).catch(() => ({ ok: false, status: 0 }));
-  $("ban-result").textContent = answer.ok
+  const said = answer.ok
     ? "Banned."
     : answer.status === 400 ? (kind === "device" ? "A device ID looks like 3f2a91c7-bbbb-4bbb-8bbb-bbbbbbbbbbbb." : "Enter the account’s email.") : "That didn't work. Try again in a moment.";
   if (answer.ok) event.target.reset();
-  void loadBans();
+  void loadBans(said);
 });
 
 /** One entry per section: its address, its list, and the page that shows one item, if it has one. */
@@ -450,7 +450,7 @@ const SECTIONS = [
     list: $("support"), page: $("support-message"), heading: $("support-title"), loadItem: loadMessage,
     load: createList($("support"), { path: "/api/support", items: "messages", one: "message", row: messageRow }),
   },
-  { home: "/bans", title: "Bans", list: $("bans"), load: loadBans },
+  { home: "/bans", title: "Bans", list: $("bans"), load: () => loadBans() },
 ];
 
 /** Shows what the address says: a section's list, or one item of it. */

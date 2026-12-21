@@ -16,7 +16,7 @@ let privacyRequired = false;
 /**
  * Google's consent form decides who must be asked (EEA, UK and Switzerland), shows it,
  * and only then may the SDK start and request ads. The app never asks iOS for tracking:
- * there is no NSUserTrackingUsageDescription, so ads are not personalized by ad ID.
+ * there is no NSUserTrackingUsageDescription, so on iPhone every request below is for a non-personalized ad.
  */
 export function prepareAds() {
   started ??= (async () => {
@@ -64,5 +64,12 @@ export function AdBannerView() {
   const own = Platform.OS === "ios" ? config.ads.iosUnitId : config.ads.androidUnitId;
   // A development build never requests real ads, whatever the server says.
   const unitId = !__DEV__ && config.ads.mode === "live" && own ? own : TestIds.BANNER;
-  return <BannerAd key={unitId} unitId={unitId} size={BannerAdSize.BANNER} />;
+  return (
+    <BannerAd
+      key={unitId}
+      unitId={unitId}
+      size={BannerAdSize.BANNER}
+      requestOptions={{ requestNonPersonalizedAdsOnly: Platform.OS === "ios" }}
+    />
+  );
 }

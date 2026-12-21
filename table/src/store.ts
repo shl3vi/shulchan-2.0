@@ -1,5 +1,6 @@
 import { createClient, type RedisClientType } from "redis";
 import { connectPostgres, pool, TABLE_TTL_MS } from "./db.js";
+import { deleteOldMessages } from "./retention.js";
 import { copyRedisSignIns, deleteHostSessions, purgeExpiredSessions } from "./signIns.js";
 import type { GameKind } from "./games/index.js";
 
@@ -268,6 +269,7 @@ export async function expireTables() {
   const keep = await beforeExpiry();
   if (!keep) return;
   await purgeExpiredSessions();
+  await deleteOldMessages();
   const expired = await pool.query<{ id: string }>(
     `DELETE FROM tables
      WHERE (expires_at < now() AND kind <> ALL($1::text[])) OR record->>'v' IS DISTINCT FROM '${RECORD_VERSION}'

@@ -76,6 +76,20 @@ const appAdsTxt = (process.env.APP_ADS_TXT || "google.com, pub-1060524753529308,
 app.get("/app-ads.txt", (_req, res) => {
   res.type("text/plain; charset=utf-8").set("Cache-Control", "public, max-age=3600").send(appAdsTxt);
 });
+/**
+ * Apple reads this file when the iPhone app is installed, and from then on a tapped share link opens the app itself.
+ * Only /join is listed: every other page stays in the browser. The other half is associatedDomains in client/app.json.
+ */
+app.get("/.well-known/apple-app-site-association", (_req, res) => {
+  const teamId = process.env.APPLE_TEAM_ID?.trim();
+  if (!teamId) {
+    res.status(404).json({ error: "Not found" });
+    return;
+  }
+  res.set("Cache-Control", "public, max-age=3600").json({
+    applinks: { details: [{ appIDs: [`${teamId}.com.loochka`], components: [{ "/": "/join" }] }] },
+  });
+});
 // Ahead of rateLimit, like /assets: one page load fetches a dozen script files.
 // The web build of the app, for guests who open a table link without the app. It is not in git: `npm run web`
 // in client/ writes it to public/play. File names under _expo/static carry a content hash, so they can be cached.

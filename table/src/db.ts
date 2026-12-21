@@ -65,6 +65,9 @@ export async function connectPostgres() {
       created_at timestamptz NOT NULL DEFAULT now()
     )
   `);
+  // retention.ts deletes the old ones, and the admin site lists the newest first.
+  await pool.query("CREATE INDEX IF NOT EXISTS reports_created_at ON reports (created_at)");
+  await pool.query("CREATE INDEX IF NOT EXISTS support_messages_created_at ON support_messages (created_at)");
   // Who may not play: a device (the app's own device ID, as in reports and blocks) or an account (a host's email).
   // Written only by the moderation routes (moderation.ts), and kept until an admin lifts the ban.
   await pool.query(`

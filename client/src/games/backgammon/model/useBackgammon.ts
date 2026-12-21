@@ -160,6 +160,7 @@ export function useBackgammon(onChange?: (change: BoardChange) => void) {
       dismissError: session.dismissError,
       setPaused: session.setPaused,
       leave: session.leave,
+      removePlayer: session.removePlayer,
     },
   };
 }

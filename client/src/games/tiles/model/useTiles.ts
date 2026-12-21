@@ -221,6 +221,7 @@ export function useTiles(onChange?: (change: TilesChange) => void) {
       dismissError: session.dismissError,
       setPaused: session.setPaused,
       leave: session.leave,
+      removePlayer: session.removePlayer,
     },
   };
 }

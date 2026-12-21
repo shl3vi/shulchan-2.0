@@ -48,12 +48,15 @@ export function PlayerCircle({
   nameAbove,
   celebrate,
   attention,
+  small,
 }: {
   name: string;
   video?: ReactNode;
   nameAbove?: boolean;
   celebrate?: boolean;
   attention?: "roll" | "play" | null;
+  /** For a window too short for the full circle. */
+  small?: boolean;
 }) {
   const shown = name || t("openSeat");
   const label = (
@@ -63,14 +66,14 @@ export function PlayerCircle({
   );
   const initial = name ? name.replace(/\D/g, "").slice(0, 1) || name.slice(0, 1) : "+";
   const circle = (
-    <View style={[styles.circle, attention ? styles.circleLit : null]}>
-      {video ?? <Text style={styles.initial}>{initial}</Text>}
+    <View style={[styles.circle, small && styles.circleSmall, attention ? styles.circleLit : null]}>
+      {video ?? <Text style={[styles.initial, small && styles.initialSmall]}>{initial}</Text>}
     </View>
   );
   return (
     <View style={styles.player}>
       {nameAbove ? label : null}
-      <View style={styles.circleWrap}>
+      <View style={[styles.circleWrap, small && styles.circleWrapSmall]}>
         {celebrate ? <WinnerSparkles /> : null}
         {circle}
       </View>
@@ -193,6 +196,9 @@ const styles = {
       justifyContent: "center",
     },
     initial: { color: "#fafaf9", fontSize: 40, fontWeight: "800" },
+    circleWrapSmall: { width: 52, height: 52 },
+    circleSmall: { width: 52, height: 52, borderRadius: 26 },
+    initialSmall: { fontSize: 24 },
     playerName: { color: "#fafaf9", fontSize: 16, fontWeight: "800" },
   }),
 };

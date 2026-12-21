@@ -1,0 +1,6 @@
+{
+  "ios": {
+    "NSCameraUsageDescription": "People at your table see your camera live. LOOCHKA does not record or store it.",
+    "NSMicrophoneUsageDescription": "People at your table hear you live. LOOCHKA does not record or store it."
+  }
+}

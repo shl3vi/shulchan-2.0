@@ -69,6 +69,7 @@ function diceSeats({
   return lineup.map((player) => {
     const seat = seated.find((entry) => entry.id === player.id);
     const track = tracks.get(player.id);
+    const openSeat = seat && seat.id !== youId ? () => onSeat(seat) : undefined;
     return {
       id: player.id,
       label: player.id === youId ? t("dcYou") : player.name,
@@ -79,8 +80,9 @@ function diceSeats({
       chosen: viewedId === player.id,
       winner: winners.includes(player.id),
       gone: player.left === true || (started && !seat),
-      onPress: started ? () => onPick(player.id) : undefined,
-      onLongPress: seat && seat.id !== youId ? () => onSeat(seat) : undefined,
+      // While a game is on, a tap shows that player's card, and holding opens the seat's menu.
+      onPress: started ? () => onPick(player.id) : openSeat,
+      onLongPress: openSeat,
     };
   });
 }
@@ -573,6 +575,7 @@ export function DiceScreen({ credentials }: { credentials: Credentials }) {
                     targetId={seatSheet.id}
                     targetName={seatSheet.name}
                     blocked={seatSheet.blocked === true}
+                    onRemove={isAdmin ? () => m.table.removePlayer(seatSheet.id) : undefined}
                     onClose={() => setSeatSheet(null)}
                   />
                 </>

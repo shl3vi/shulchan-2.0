@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
 import { Platform, Pressable, StyleSheet, Text, TextInput, View, type TextInputInstance } from "react-native";
 import Ionicons from "@expo/vector-icons/Ionicons";
+import * as AppleAuthentication from "expo-apple-authentication";
 import { Image } from "expo-image";
 import { Redirect, useRouter } from "expo-router";
 import { isWeb } from "@/game/api";
@@ -148,15 +149,16 @@ function CreateTableScreen() {
               <Text style={styles.googleText}>{t("signInGoogle")}</Text>
             </Pressable>
             {Platform.OS === "ios" ? (
-              <Pressable
-                style={[styles.apple, isRtl() && styles.rowRtl, busy && lobby.dealBusy]}
-                disabled={busy}
-                onPress={() => void account.signInApple()}
-                accessibilityRole="button"
-              >
-                <Ionicons name="logo-apple" size={18} color="#fff" />
-                <Text style={styles.appleText}>{t("signInApple")}</Text>
-              </Pressable>
+              // Apple draws this one itself, with its own logo and words in the phone's language.
+              <View style={busy && lobby.dealBusy} pointerEvents={busy ? "none" : "auto"}>
+                <AppleAuthentication.AppleAuthenticationButton
+                  buttonType={AppleAuthentication.AppleAuthenticationButtonType.SIGN_IN}
+                  buttonStyle={AppleAuthentication.AppleAuthenticationButtonStyle.WHITE}
+                  cornerRadius={20}
+                  style={styles.apple}
+                  onPress={() => void account.signInApple()}
+                />
+              </View>
             ) : null}
           </View>
           <PasswordSignIn busy={busy} onSubmit={account.signInPassword} />
@@ -227,20 +229,7 @@ const styles = StyleSheet.create({
   },
   googleG: { width: 20, height: 20 },
   googleText: { color: "#E3E3E3", fontWeight: "500", fontSize: 14 },
-  apple: {
-    minHeight: 40,
-    backgroundColor: "#000",
-    borderRadius: 20,
-    borderWidth: 1,
-    borderColor: "#fff",
-    paddingVertical: 8,
-    paddingHorizontal: 12,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 10,
-  },
-  appleText: { color: "#fff", fontWeight: "500", fontSize: 14 },
+  apple: { height: 40, alignSelf: "stretch" },
   kindGrid: { flexDirection: "row", flexWrap: "wrap", gap: 12 },
   kindGridRtl: { flexDirection: "row-reverse", flexWrap: "wrap" },
   kindCard: {
