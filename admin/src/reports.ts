@@ -41,7 +41,7 @@ const COLUMNS = `id, table_id AS "tableId", reporter_key AS "reporterKey", repor
   reported_key AS "reportedKey", reported_name AS "reportedName", reason, note, created_at AS "createdAt"`;
 
 /** A person types `50%` to find "50%", not everything. */
-function contains(text: string) {
+export function contains(text: string) {
   return `%${text.replace(/[\\%_]/g, "\\$&")}%`;
 }
 

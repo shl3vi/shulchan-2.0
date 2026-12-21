@@ -5,6 +5,7 @@ import helmet from "helmet";
 import type { Pool } from "pg";
 import { createAuth, type SignIn } from "./auth.js";
 import { findReports, readReport, reportsQuery } from "./reports.js";
+import { findMessages, messagesQuery, readMessage } from "./support.js";
 
 const publicDir = fileURLToPath(new URL("../public", import.meta.url));
 
@@ -62,9 +63,24 @@ export function createApp(options: { pool: Pool } & SignIn) {
     else res.status(404).json({ error: "Not found" });
   });
 
+  app.get("/api/support", async (req, res) => {
+    const query = messagesQuery.safeParse(req.query);
+    if (!query.success) {
+      res.status(400).json({ error: "Invalid filter" });
+      return;
+    }
+    res.json(await findMessages(pool, query.data));
+  });
+
+  app.get("/api/support/:id", async (req, res) => {
+    const found = await readMessage(pool, req.params.id);
+    if (found) res.json(found);
+    else res.status(404).json({ error: "Not found" });
+  });
+
   app.use("/assets", express.static(publicDir, { index: false, cacheControl: false }));
-  // The page reads its own address and shows the list or the report.
-  app.get(["/", "/reports/:id"], (req, res) => {
+  // The page reads its own address and shows that section's list, or the one report or message.
+  app.get(["/", "/reports/:id", "/support", "/support/:id"], (req, res) => {
     res.sendFile(join(publicDir, auth.adminOf(req) ? "admin.html" : "sign-in.html"), { cacheControl: false });
   });
   app.use((_req, res) => {

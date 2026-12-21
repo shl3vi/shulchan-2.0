@@ -5,6 +5,8 @@ import * as Linking from "expo-linking";
 import { StatusBar } from "expo-status-bar";
 import { useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { sendSupportMessage, SUPPORT_LIMITS } from "@/game/api";
+import { errorText } from "@/game/errors";
 import { CONTACT_EMAIL } from "@/game/support";
 import { isRtl, t } from "@/i18n";
 
@@ -20,10 +22,25 @@ export default function SupportScreen() {
   const [email, setEmail] = useState("");
   const [category, setCategory] = useState<(typeof categories)[number]>("bug");
   const [message, setMessage] = useState("");
-  const [sent, setSent] = useState(false);
+  const [state, setState] = useState<"writing" | "sending" | "sent">("writing");
+  const [problem, setProblem] = useState<string | null>(null);
   const [emailTouched, setEmailTouched] = useState(false);
   const emailOk = EMAIL.test(email.trim());
-  const ready = name.trim().length > 0 && emailOk && message.trim().length > 0;
+  const ready = name.trim().length > 0 && emailOk && message.trim().length > 0 && state === "writing";
+
+  /** Thanks the player only once the server has the message. If it fails, everything they typed stays. */
+  async function send() {
+    if (!ready) return;
+    setState("sending");
+    setProblem(null);
+    try {
+      await sendSupportMessage({ name, email, category, message });
+      setState("sent");
+    } catch (cause) {
+      setProblem(errorText(cause));
+      setState("writing");
+    }
+  }
 
   return (
     <View style={[styles.screen, { paddingTop: insets.top + 16, paddingBottom: insets.bottom + 20 }]}>
@@ -40,17 +57,19 @@ export default function SupportScreen() {
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
-        {sent ? (
+        {state === "sent" ? (
           <Text style={[styles.thanks, { textAlign: align }]}>{t("supportThanks")}</Text>
         ) : (
         <>
           <Text style={[styles.label, { textAlign: align }]}>{t("supportName")}</Text>
-          <TextInput style={[styles.input, { textAlign: align }]} value={name} onChangeText={setName} placeholderTextColor="#78716c" />
+          <TextInput style={[styles.input, { textAlign: align }]} value={name} onChangeText={setName} maxLength={SUPPORT_LIMITS.name} editable={state === "writing"} placeholderTextColor="#78716c" />
           <Text style={[styles.label, { textAlign: align }]}>{t("supportEmail")}</Text>
           <TextInput
             style={[styles.input, emailTouched && !emailOk && styles.inputInvalid, { textAlign: align }]}
             value={email}
             onChangeText={setEmail}
+            maxLength={SUPPORT_LIMITS.email}
+            editable={state === "writing"}
             onBlur={() => setEmailTouched(true)}
             autoCapitalize="none"
             autoComplete="email"
@@ -69,6 +88,7 @@ export default function SupportScreen() {
                 <Pressable
                   key={item}
                   style={[styles.category, selected && styles.categorySelected]}
+                  disabled={state !== "writing"}
                   onPress={() => setCategory(item)}
                 >
                   <Text style={[styles.categoryText, selected && styles.categoryTextSelected]}>{label}</Text>
@@ -81,13 +101,18 @@ export default function SupportScreen() {
             style={[styles.input, styles.message, { textAlign: align }]}
             value={message}
             onChangeText={setMessage}
+            maxLength={SUPPORT_LIMITS.message}
+            editable={state === "writing"}
             multiline
             placeholderTextColor="#78716c"
           />
+          {problem ? <Text style={[styles.problem, { textAlign: align }]} accessibilityLiveRegion="polite">{problem}</Text> : null}
           <Pressable
             style={({ pressed }) => [styles.send, !ready && styles.sendDisabled, pressed && ready && styles.pressed]}
             disabled={!ready}
-            onPress={() => setSent(true)}
+            onPress={() => void send()}
+            accessibilityRole="button"
+            accessibilityState={{ disabled: !ready, busy: state === "sending" }}
           >
             <Text style={styles.sendText}>{t("supportSend")}</Text>
           </Pressable>
@@ -151,6 +176,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
+  problem: { color: "#ff9d94", fontSize: 14, marginTop: 14 },
   sendDisabled: { opacity: 0.45 },
   sendText: { color: "#2a130a", fontSize: 17, fontWeight: "900" },
   pressed: { opacity: 0.8 },

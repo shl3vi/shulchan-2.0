@@ -1,6 +1,6 @@
-/** `npm run dev`: the admin site on this computer, with made-up reports and a sign-in that always works.
+/** `npm run dev`: the admin site on this computer, with made-up reports, support messages and a sign-in that always works.
  * Or sign in as `preview` with the password `preview-only`. */
-import { freshDatabase, report, startSite } from "./site.mjs";
+import { freshDatabase, report, startSite, supportMessage } from "./site.mjs";
 
 const names = ["Dana", "יוסי כהן", "Иван", "محمد", "<b>bold</b>", "100% real", "Maya_L", "Noa", "Ana Sofía", "A name of 24 characters"];
 const notes = [
@@ -25,6 +25,17 @@ for (let i = 0; i < 137; i++) {
     key: key(i),
     reporterKey: key(i * 3 + 1),
     note: notes[i % notes.length],
+  });
+}
+const categories = ["bug", "suggestion", "complaint"];
+for (let i = 0; i < 64; i++) {
+  await supportMessage(writer, {
+    id: `message-${i}`,
+    name: names[i % names.length]!,
+    email: `player${i}@example.com`,
+    category: categories[(i * 5) % 3]!,
+    message: notes[i % notes.length] ?? "Please add a dark table.\n\nThanks!",
+    at: new Date(Date.now() - i * 9.1 * 60 * 60 * 1000).toISOString(),
   });
 }
 await writer.end();

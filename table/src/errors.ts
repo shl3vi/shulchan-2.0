@@ -51,6 +51,7 @@ export const REFUSAL = {
   videoOff: "video-off",
   reportFailed: "report-failed",
   blockFailed: "block-failed",
+  supportFailed: "support-failed",
   /** Sign-in. */
   signInExpired: "sign-in-expired",
   signInAttempts: "sign-in-attempts",

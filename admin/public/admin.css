@@ -77,8 +77,8 @@ time { white-space: nowrap; font-variant-numeric: tabular-nums; }
 
 .back { display: inline-block; margin-bottom: 12px; color: var(--accent); text-decoration: none; }
 .back:hover { text-decoration: underline; }
-#report-title { margin-bottom: 18px; overflow-wrap: anywhere; outline: none; }
-#report-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+.title { margin-bottom: 18px; overflow-wrap: anywhere; outline: none; }
+.stack { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
 .pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 16px; }
 .panel { padding: 18px 20px; }
 h2 { font-size: 15px; margin: 0 0 12px; }
@@ -96,6 +96,8 @@ dd { margin: 2px 0 0; overflow-wrap: anywhere; }
 .sign-in-card p { margin: 0; }
 .problem { color: var(--danger); }
 .button { display: block; width: 100%; padding: 12px; border-radius: 10px; background: var(--accent); color: #fff; font-weight: 600; text-decoration: none; }
+.reply { margin: 0; }
+.reply .button { display: inline-block; width: auto; padding: 10px 18px; }
 .button:hover { background: #4338ca; }
 button.button { border: 0; }
 .button:disabled { opacity: .6; cursor: default; }

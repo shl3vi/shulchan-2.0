@@ -3,13 +3,14 @@ import { after, before, test } from "node:test";
 import { readAdmins } from "../src/auth.js";
 import { readIdToken } from "../src/google.js";
 import { readPasswordSignIn } from "../src/password.js";
-import { freshDatabase, report, startSite } from "./site.mjs";
+import { freshDatabase, report, startSite, supportMessage } from "./site.mjs";
 
 const ADMIN = "admin@example.com";
 let site: Awaited<ReturnType<typeof startSite>>;
 let session = "";
 let url = "";
 const NOTE = "'); DROP TABLE reports; --";
+const SUPPORT_TEXT = "'); DROP TABLE support_messages; --\nThanks";
 const LOGIN = { username: "boss", password: "a test password" };
 
 const cookieOf = (response: Response, name: string) =>
@@ -37,6 +38,8 @@ before(async () => {
   await report(writer, { id: "old", reported: "Dana", reason: "camera", at: "2026-12-01T10:00:00Z" });
   await report(writer, { id: "new", reported: "bob", reporter: "Zoe", reason: "name", at: "2026-12-03T10:00:00Z", table: "777", note: NOTE });
   await report(writer, { id: "mid", reported: "100% me", reason: "microphone", at: "2026-12-02T10:00:00Z", key: "deadbeef-bbbb-4bbb-8bbb-bbbbbbbbbbbb" });
+  await supportMessage(writer, { id: "first", name: "Dana", email: "dana@example.com", message: "It froze at 50%", at: "2026-12-01T10:00:00Z" });
+  await supportMessage(writer, { id: "second", name: "avi", email: "z@example.com", category: "suggestion", message: SUPPORT_TEXT, at: "2026-12-02T10:00:00Z" });
   await writer.end();
   site = await startSite({ url, admins: [ADMIN], login: LOGIN });
   session = cookieOf(await signIn(ADMIN), "__Host-admin");
@@ -44,7 +47,7 @@ before(async () => {
 after(() => site.close());
 
 test("without signing in there is only the sign-in page", async () => {
-  for (const path of ["/api/reports", "/api/me"]) assert.equal((await open(path)).status, 401);
+  for (const path of ["/api/reports", "/api/support", "/api/support/first", "/api/me"]) assert.equal((await open(path)).status, 401);
   assert.equal((await open("/api/reports", "__Host-admin=made-up")).status, 401);
   const page = await (await open("/")).text();
   assert.match(page, /Sign in with Google/);
@@ -182,6 +185,29 @@ test("a report that isn't there, or a made-up address, is just not found", async
   assert.equal((await open("/api/reports/new")).status, 401);
   assert.match(await (await open("/reports/new")).text(), /Sign in with Google/);
   assert.match(await (await open("/reports/new", session)).text(), /All reports/);
+});
+
+test("support messages list, filter and open on their own", async () => {
+  const ids = async (query: Record<string, string> = {}) => {
+    const response = await open(`/api/support?${new URLSearchParams(query)}`, session);
+    assert.equal(response.status, 200);
+    return ((await response.json()) as { messages: { id: string }[] }).messages.map((each) => each.id);
+  };
+  assert.deepEqual(await ids(), ["second", "first"]);
+  assert.deepEqual(await ids({ sort: "name", dir: "asc" }), ["second", "first"]);
+  assert.deepEqual(await ids({ sort: "email", dir: "asc" }), ["first", "second"]);
+  assert.deepEqual(await ids({ category: "suggestion" }), ["second"]);
+  assert.deepEqual(await ids({ search: "DANA@" }), ["first"]);
+  assert.deepEqual(await ids({ search: "%" }), ["first"]);
+  assert.deepEqual(await ids({ to: "2026-12-02T10:00:00.000Z" }), ["first"]);
+  assert.equal((await open("/api/support?category=name", session)).status, 400);
+
+  const found = (await (await open("/api/support/second", session)).json()) as { message: { message: string; email: string } };
+  assert.equal(found.message.message, SUPPORT_TEXT);
+  assert.equal(found.message.email, "z@example.com");
+  assert.equal((await open("/api/support/nope", session)).status, 404);
+  assert.match(await (await open("/support/second")).text(), /Sign in with Google/);
+  assert.match(await (await open("/support/second", session)).text(), /All messages/);
 });
 
 test("the database refuses writes from this service", async () => {

@@ -1,30 +1,17 @@
 const $ = (id) => document.getElementById(id);
-const filters = $("filters");
-const rows = $("rows");
-const heads = [...document.querySelectorAll("th[data-sort]")];
 const REASONS = { name: "Name", camera: "Camera", microphone: "Microphone" };
+const CATEGORIES = { bug: "Bug", suggestion: "Suggestion", complaint: "Complaint" };
 const timeFormat = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeStyle: "short" });
 const numberFormat = new Intl.NumberFormat("en");
 
 const FIRST = { sort: "time", dir: "desc", page: 1 };
-let view = { ...FIRST };
+/** Counts every load, of any page, so an answer that comes late never replaces a newer one. */
 let latest = 0;
 
 /** The edge of a day on this computer's clock: its start, or the start of the next one. */
 function dayEdge(value, days) {
   const [year, month, day] = value.split("-").map(Number);
   return new Date(year, month - 1, day + days).toISOString();
-}
-
-function query() {
-  const form = new FormData(filters);
-  const params = new URLSearchParams({ sort: view.sort, dir: view.dir, page: String(view.page) });
-  const search = form.get("search").trim();
-  if (search) params.set("search", search);
-  if (form.get("reason")) params.set("reason", form.get("reason"));
-  if (form.get("from")) params.set("from", dayEdge(form.get("from"), 0));
-  if (form.get("to")) params.set("to", dayEdge(form.get("to"), 1));
-  return params;
 }
 
 async function get(path) {
@@ -50,6 +37,30 @@ function cell(...children) {
   return node;
 }
 
+/** The time, as the link that opens one report or message. */
+function linkTo(address, item) {
+  const link = element("a");
+  link.href = address;
+  link.append(timeOf(item));
+  return link;
+}
+
+/** The whole row opens its link. The link is what the keyboard and "open in new tab" use. */
+function opens(line, link) {
+  line.addEventListener("click", (event) => {
+    if (event.target.closest("a") || String(getSelection())) return;
+    open(link.href);
+  });
+  return line;
+}
+
+/** The start of what someone wrote, on one line, in its own direction. */
+function preview(text) {
+  const node = element("div", text, "preview");
+  node.dir = "auto";
+  return node;
+}
+
 /** Names repeat and change, so the start of the device ID shows when it is the same person. */
 function person(name, key) {
   // The name keeps its own direction, and a Hebrew or Arabic one still starts where the others do.
@@ -60,27 +71,18 @@ function person(name, key) {
   return cell(label, id);
 }
 
-function row(report) {
+function reportRow(report) {
   const line = element("tr");
-  const link = element("a");
-  link.href = `/reports/${encodeURIComponent(report.id)}`;
-  link.append(timeOf(report));
-  const note = element("div", report.note ?? "", "preview");
-  note.dir = "auto";
+  const link = linkTo(`/reports/${encodeURIComponent(report.id)}`, report);
   line.append(
     cell(link),
     person(report.reportedName, report.reportedKey),
     cell(reasonOf(report)),
-    cell(note),
+    cell(preview(report.note ?? "")),
     person(report.reporterName, report.reporterKey),
     cell(element("span", report.tableId, "id")),
   );
-  // The whole row opens the report. The link is what the keyboard and "open in new tab" use.
-  line.addEventListener("click", (event) => {
-    if (event.target.closest("a") || String(getSelection())) return;
-    open(link.href);
-  });
-  return line;
+  return opens(line, link);
 }
 
 function timeOf(report) {
@@ -93,67 +95,105 @@ function reasonOf(report) {
   return element("span", REASONS[report.reason] ?? report.reason, "tag");
 }
 
-function say(text) {
-  $("message").textContent = text;
-  $("message").hidden = !text;
+function messageRow(message) {
+  const line = element("tr");
+  const link = linkTo(`/support/${encodeURIComponent(message.id)}`, message);
+  const name = element("div", undefined, "name");
+  name.append(element("bdi", message.name));
+  line.append(cell(link), cell(name), cell(element("bdi", message.email)), cell(categoryOf(message)), cell(preview(message.message)));
+  return opens(line, link);
 }
 
-function filtered() {
-  return [...new FormData(filters).values()].some((value) => value.trim());
+function categoryOf(message) {
+  return element("span", CATEGORIES[message.category] ?? message.category, "tag");
 }
 
-async function load() {
-  const turn = ++latest;
-  for (const head of heads) {
-    const active = head.dataset.sort === view.sort;
-    if (active) head.setAttribute("aria-sort", view.dir === "asc" ? "ascending" : "descending");
-    else head.removeAttribute("aria-sort");
+/**
+ * One section's list: its filters, sorting and pages. `items` is the name the server's answer gives the rows,
+ * and also what the page calls them.
+ */
+function createList(main, { path, items, one, row }) {
+  const part = (selector) => main.querySelector(selector);
+  const filters = part(".filters");
+  const heads = [...main.querySelectorAll("th[data-sort]")];
+  const previous = part(".previous");
+  const next = part(".next");
+  let view = { ...FIRST };
+
+  function query() {
+    const form = new FormData(filters);
+    const params = new URLSearchParams({ sort: view.sort, dir: view.dir, page: String(view.page) });
+    for (const [name, raw] of form) {
+      const value = raw.trim();
+      if (!value) continue;
+      params.set(name, name === "from" ? dayEdge(value, 0) : name === "to" ? dayEdge(value, 1) : value);
+    }
+    return params;
   }
-  try {
-    const result = await get(`/api/reports?${query()}`);
-    if (turn !== latest) return;
-    view.page = result.page;
-    rows.replaceChildren(...result.reports.map(row));
-    say(result.total ? "" : filtered() ? "No reports match these filters." : "No reports yet.");
-    $("count").textContent = result.total === 1 ? "1 report" : `${numberFormat.format(result.total)} reports`;
-    $("page").textContent = `Page ${result.page} of ${result.pages}`;
-    $("previous").disabled = result.page <= 1;
-    $("next").disabled = result.page >= result.pages;
-  } catch {
-    if (turn !== latest) return;
-    rows.replaceChildren();
-    $("count").textContent = "";
-    $("page").textContent = "";
-    $("previous").disabled = true;
-    $("next").disabled = true;
-    say("Couldn't load the reports. Refresh the page to try again.");
+
+  function say(text) {
+    part(".message").textContent = text;
+    part(".message").hidden = !text;
   }
-}
 
-let typing;
-filters.addEventListener("input", (event) => {
-  clearTimeout(typing);
-  view.page = 1;
-  typing = setTimeout(load, event.target.name === "search" ? 250 : 0);
-});
-filters.addEventListener("submit", (event) => event.preventDefault());
-filters.addEventListener("reset", () => {
-  clearTimeout(typing);
-  view = { ...FIRST };
-  // The fields are emptied just after this event.
-  setTimeout(load);
-});
+  function filtered() {
+    return [...new FormData(filters).values()].some((value) => value.trim());
+  }
 
-for (const head of heads) {
-  head.querySelector("button").addEventListener("click", () => {
-    const sort = head.dataset.sort;
-    const dir = sort === view.sort ? (view.dir === "asc" ? "desc" : "asc") : sort === "time" ? "desc" : "asc";
-    view = { sort, dir, page: 1 };
-    void load();
+  async function load() {
+    const turn = ++latest;
+    for (const head of heads) {
+      const active = head.dataset.sort === view.sort;
+      if (active) head.setAttribute("aria-sort", view.dir === "asc" ? "ascending" : "descending");
+      else head.removeAttribute("aria-sort");
+    }
+    try {
+      const result = await get(`${path}?${query()}`);
+      if (turn !== latest) return;
+      view.page = result.page;
+      part(".rows").replaceChildren(...result[items].map(row));
+      say(result.total ? "" : filtered() ? `No ${items} match these filters.` : `No ${items} yet.`);
+      part(".count").textContent = count(result.total, one, items);
+      part(".page").textContent = `Page ${result.page} of ${result.pages}`;
+      previous.disabled = result.page <= 1;
+      next.disabled = result.page >= result.pages;
+    } catch {
+      if (turn !== latest) return;
+      part(".rows").replaceChildren();
+      part(".count").textContent = "";
+      part(".page").textContent = "";
+      previous.disabled = true;
+      next.disabled = true;
+      say(`Couldn't load the ${items}. Refresh the page to try again.`);
+    }
+  }
+
+  let typing;
+  filters.addEventListener("input", (event) => {
+    clearTimeout(typing);
+    view.page = 1;
+    typing = setTimeout(load, event.target.name === "search" ? 250 : 0);
   });
+  filters.addEventListener("submit", (event) => event.preventDefault());
+  filters.addEventListener("reset", () => {
+    clearTimeout(typing);
+    view = { ...FIRST };
+    // The fields are emptied just after this event.
+    setTimeout(load);
+  });
+  for (const head of heads) {
+    head.querySelector("button").addEventListener("click", () => {
+      const sort = head.dataset.sort;
+      const dir = sort === view.sort ? (view.dir === "asc" ? "desc" : "asc") : sort === "time" ? "desc" : "asc";
+      view = { sort, dir, page: 1 };
+      void load();
+    });
+  }
+  previous.addEventListener("click", () => { view.page -= 1; void load(); });
+  next.addEventListener("click", () => { view.page += 1; void load(); });
+  return load;
 }
-$("previous").addEventListener("click", () => { view.page -= 1; void load(); });
-$("next").addEventListener("click", () => { view.page += 1; void load(); });
+
 $("sign-out").addEventListener("click", async () => {
   await fetch("/auth/logout", { method: "POST" });
   location.reload();
@@ -214,37 +254,87 @@ async function loadReport(id) {
     ["Has sent", `${count(reporter.reports, "report", "reports")} about ${count(reporter.players, "player", "players")}`],
     ["Device ID", element("span", report.reporterKey, "id")],
   ]);
-  $("others").replaceChildren(...others.map(row));
+  $("others").replaceChildren(...others.map(reportRow));
   const more = reported.reports - 1 - others.length;
   $("others-message").textContent = !others.length ? "No other reports about this player." : more > 0 ? `${numberFormat.format(more)} older ones are not shown.` : "";
   $("others-message").hidden = !$("others-message").textContent;
   $("report-body").hidden = false;
 }
 
-/** Shows what the address says: the list, or one report. */
+async function loadMessage(id) {
+  const turn = ++latest;
+  const problem = $("support-problem");
+  $("support-body").hidden = true;
+  problem.hidden = true;
+  $("support-title").textContent = "Message";
+  let result;
+  try {
+    result = await get(`/api/support/${encodeURIComponent(id)}`);
+  } catch {
+    result = undefined;
+  }
+  if (turn !== latest) return;
+  if (!result) {
+    problem.textContent = result === null ? "This message doesn't exist." : "Couldn't load the message. Refresh the page to try again.";
+    problem.hidden = false;
+    return;
+  }
+  const { message } = result;
+  $("support-title").replaceChildren("Message from ", element("bdi", message.name));
+  $("support-text").textContent = message.message;
+  facts($("support-facts"), [["Category", categoryOf(message)], ["Time", timeOf(message)], ["Email", element("bdi", message.email)]]);
+  // Encoded whole, so an address can't add a copy or a subject of its own to the reply.
+  $("support-reply").href = `mailto:${encodeURIComponent(message.email).replaceAll("%40", "@")}?subject=${encodeURIComponent("Your message to LOOCHKA")}`;
+  $("support-body").hidden = false;
+}
+
+/** One entry per section: its address, its list, and the page that shows one item. */
+const SECTIONS = [
+  {
+    home: "/", item: /^\/reports\/([^/]+)$/, title: "Reports", itemTitle: "Report",
+    list: $("reports"), page: $("report"), heading: $("report-title"), loadItem: loadReport,
+    load: createList($("reports"), { path: "/api/reports", items: "reports", one: "report", row: reportRow }),
+  },
+  {
+    home: "/support", item: /^\/support\/([^/]+)$/, title: "Support", itemTitle: "Message",
+    list: $("support"), page: $("support-message"), heading: $("support-title"), loadItem: loadMessage,
+    load: createList($("support"), { path: "/api/support", items: "messages", one: "message", row: messageRow }),
+  },
+];
+
+/** Shows what the address says: a section's list, or one item of it. */
 function show() {
-  const id = /^\/reports\/([^/]+)$/.exec(location.pathname)?.[1];
-  $("list").hidden = Boolean(id);
-  $("report").hidden = !id;
-  document.title = `${id ? "Report" : "Reports"} · LOOCHKA admin`;
-  if (id) return loadReport(decodeURIComponent(id));
-  return load();
+  const path = location.pathname;
+  const current = SECTIONS.find((section) => section.home === path || section.item.test(path)) ?? SECTIONS[0];
+  const id = current.item.exec(path)?.[1];
+  for (const section of SECTIONS) {
+    section.list.hidden = section !== current || Boolean(id);
+    section.page.hidden = section !== current || !id;
+  }
+  for (const link of document.querySelectorAll(".nav-link")) {
+    if (link.getAttribute("href") === current.home) link.setAttribute("aria-current", "page");
+    else link.removeAttribute("aria-current");
+  }
+  document.title = `${id ? current.itemTitle : current.title} · LOOCHKA admin`;
+  if (id) void current.loadItem(decodeURIComponent(id));
+  else void current.load();
+  return id ? current.heading : null;
 }
 
 /** Moves inside the page, so the list keeps its filters for the way back. */
 function open(address) {
   history.pushState(null, "", address);
-  void show();
+  const heading = show();
   scrollTo(0, 0);
-  if (!$("report").hidden) $("report-title").focus();
+  heading?.focus();
 }
-addEventListener("popstate", () => void show());
+addEventListener("popstate", () => show());
 document.addEventListener("click", (event) => {
-  const link = event.target.closest('a[data-view], a[href^="/reports/"]');
+  const link = event.target.closest('a[data-view], a[href^="/reports/"], a[href^="/support/"]');
   if (!link || event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
   event.preventDefault();
   open(link.href);
 });
 
 get("/api/me").then((me) => { $("who").textContent = me.name; $("who").title = me.name; }, () => {});
-void show();
+show();

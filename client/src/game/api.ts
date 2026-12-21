@@ -164,6 +164,20 @@ export function reportPlayer(
   return post<{ ok: true }>(`/api/games/${gameId}/report`, { playerId, secret, targetId, reason, ...(text ? { note: text } : {}) });
 }
 
+export type SupportCategory = "bug" | "suggestion" | "complaint";
+
+/** The longest of each the server takes (table/src/support.ts). */
+export const SUPPORT_LIMITS = { name: 80, email: 254, message: 2000 } as const;
+
+export function sendSupportMessage(input: { name: string; email: string; category: SupportCategory; message: string }) {
+  return post<{ ok: true }>("/api/support", {
+    name: input.name.trim(),
+    email: input.email.trim(),
+    category: input.category,
+    message: input.message.trim(),
+  });
+}
+
 export function blockPlayer(gameId: string, playerId: string, secret: string, targetId: string, blocked: boolean) {
   return post<{ ok: true }>(`/api/games/${gameId}/${blocked ? "block" : "unblock"}`, { playerId, secret, targetId });
 }

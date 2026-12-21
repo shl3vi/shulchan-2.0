@@ -19,7 +19,7 @@ export async function freshDatabase(name: string) {
   url.pathname = `/${name}`;
   const writer = new pg.Client({ connectionString: url.toString() });
   await writer.connect();
-  // The same table as table/src/db.ts, which makes it in production.
+  // The same tables as table/src/db.ts, which makes them in production.
   await writer.query(`
     CREATE TABLE reports (
       id text PRIMARY KEY,
@@ -31,6 +31,16 @@ export async function freshDatabase(name: string) {
       reason text NOT NULL,
       created_at timestamptz NOT NULL DEFAULT now(),
       note text
+    )
+  `);
+  await writer.query(`
+    CREATE TABLE support_messages (
+      id text PRIMARY KEY,
+      name text NOT NULL,
+      email text NOT NULL,
+      category text NOT NULL,
+      message text NOT NULL,
+      created_at timestamptz NOT NULL DEFAULT now()
     )
   `);
   return { writer, url: url.toString() };
@@ -47,6 +57,12 @@ export async function report(writer: pg.Client, fields: { id: string; reported: 
     fields.reason ?? "name",
     fields.at,
     fields.note ?? null,
+  ]);
+}
+
+export async function supportMessage(writer: pg.Client, fields: { id: string; name: string; email: string; category?: string; message: string; at: string }) {
+  await writer.query("INSERT INTO support_messages VALUES ($1, $2, $3, $4, $5, $6)", [
+    fields.id, fields.name, fields.email, fields.category ?? "bug", fields.message, fields.at,
   ]);
 }
 

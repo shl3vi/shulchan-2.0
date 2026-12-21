@@ -17,6 +17,7 @@ import { attachCluster } from "./cluster.js";
 import { startIdleWatch, stopIdleWatch } from "./idleWatch.js";
 import { closeTablesThrough } from "./closeTable.js";
 import { attachSockets } from "./sockets.js";
+import { supportRouter } from "./support.js";
 import { installCrashHandlers } from "./events/crash.js";
 import { installAnalytics, startAnalytics, stopAnalytics } from "./events/install.js";
 import { setNameExtras } from "./name.js";
@@ -232,6 +233,7 @@ app.get("/api/config", (req, res) => {
   res.json(publicConfigFor(regionOf(req.query.region)));
 });
 app.use("/api/games", router);
+app.use(supportRouter);
 
 for (const debug of debugConfigs()) {
   app.use(`/dev/${debug.debug.path}`, debugRouter(debug));

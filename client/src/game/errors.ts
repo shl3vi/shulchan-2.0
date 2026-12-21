@@ -52,6 +52,7 @@ const SHARED: Record<string, MessageKey> = {
   "video-off": "errVideoOff",
   "report-failed": "reportFailed",
   "block-failed": "blockFailed",
+  "support-failed": "supportFailed",
   "sign-in-expired": "errSignInExpired",
   "sign-in-attempts": "errSignInAttempts",
   "apple-off": "errAppleOff",
