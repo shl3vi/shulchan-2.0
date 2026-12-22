@@ -84,6 +84,19 @@ test("the player holding the admin secret becomes admin, and a browser guest nev
   assert.equal(asGuest.you.isAdmin, false);
 });
 
+test("a host in the installed web app is admin of the table they opened", async () => {
+  const table = await openTable();
+  const browser = { headers: { origin: "https://loochka.com" } };
+  const wrong = await join(table, "Guest", { adminSecret: crypto.randomUUID(), platform: "web" }, browser);
+  const host = await join(table, "Host", { adminSecret: table.adminSecret, platform: "web" }, browser);
+
+  const seen = (await snapshot(table, host)).json;
+  assert.deepEqual(seen.you, { id: host.id, isAdmin: true });
+  const players = seen.players as { id: string; web?: boolean }[];
+  assert.equal(players.find((p) => p.id === host.id)?.web, undefined);
+  assert.equal(players.find((p) => p.id === wrong.id)?.web, true);
+});
+
 test("the first app player becomes admin when nobody holds the secret", async () => {
   const table = await openTable();
   const first = await join(table, "First");

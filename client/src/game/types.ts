@@ -3,7 +3,7 @@ export type PublicPlayer = {
   name: string;
   seat: number;
   blocked?: boolean;
-  /** Playing in the browser. The server never makes a browser player admin. */
+  /** A guest playing in the browser. The server never makes them admin. */
   web?: boolean;
 };
 

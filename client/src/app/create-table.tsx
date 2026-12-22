@@ -4,7 +4,6 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import * as AppleAuthentication from "expo-apple-authentication";
 import { Image } from "expo-image";
 import { Redirect, useRouter } from "expo-router";
-import { isWeb } from "@/game/api";
 import { errorCode, errorText, openTableOf, type OpenTable } from "@/game/errors";
 import { useGameSession } from "@/game/GameSession";
 import { nameProblem, playerName } from "@/game/name";
@@ -14,15 +13,18 @@ import { useRemoteConfig } from "@/game/UpdateNotice";
 import { useHost } from "@/game/useHost";
 import { gameList, games, type GameKind } from "@/games/registry";
 import { isRtl, t } from "@/i18n";
+import { useCanHost } from "@/pwa/install";
 import { ConfirmDialog } from "@/ui/ConfirmDialog";
 import { LobbyPage } from "@/ui/lobby/LobbyPage";
 import { lobby } from "@/ui/lobby/lobbyStyles";
 import { NameSheet, PlayingAs } from "@/ui/NameEditor";
 import { PasswordSignIn } from "@/ui/PasswordSignIn";
 
-/** Opening a table is for the app's signed-in hosts; a browser only joins. */
+/** Opening a table is for signed-in hosts, in the phone app or the installed web app; a browser tab only joins. */
 export default function CreateTableRoute() {
-  if (isWeb) return <Redirect href="/join" />;
+  const canHost = useCanHost();
+  if (canHost === null) return null;
+  if (!canHost) return <Redirect href="/join" />;
   return <CreateTableScreen />;
 }
 

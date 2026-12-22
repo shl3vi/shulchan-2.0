@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { existsSync, rmSync } from "node:fs";
+import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
 /**
@@ -34,4 +34,8 @@ if (!installed || !run(["run", "export:web", "--prefix", "client"])) {
     process.exit(1);
   }
   console.error("[web] The browser version did not build. The server deploys without /play.");
+} else {
+  // A new version per build makes installed web apps drop the files they kept from the last one (client/public/sw.js).
+  const worker = `${out}/sw.js`;
+  writeFileSync(worker, readFileSync(worker, "utf8").replace('const VERSION = "dev"', `const VERSION = "${Date.now()}"`));
 }

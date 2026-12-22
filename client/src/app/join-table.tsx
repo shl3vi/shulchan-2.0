@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { Pressable, Text, TextInput, View } from "react-native";
 import { Redirect, useRouter } from "expo-router";
-import { isWeb } from "@/game/api";
 import { errorText } from "@/game/errors";
 import { useGameSession } from "@/game/GameSession";
 import { nameProblem, playerName } from "@/game/name";
@@ -9,13 +8,16 @@ import { saveName, useSavedName } from "@/game/nameStore";
 import { updateMode } from "@/game/remoteConfig";
 import { useRemoteConfig } from "@/game/UpdateNotice";
 import { isRtl, t } from "@/i18n";
+import { useCanHost } from "@/pwa/install";
 import { LobbyPage } from "@/ui/lobby/LobbyPage";
 import { lobby } from "@/ui/lobby/lobbyStyles";
 import { NameSheet, PlayingAs } from "@/ui/NameEditor";
 
-/** In a browser, joining has its own page that also reads invite links. */
+/** In a browser tab, joining has its own page that also reads invite links. */
 export default function JoinTableRoute() {
-  if (isWeb) return <Redirect href="/join" />;
+  const canHost = useCanHost();
+  if (canHost === null) return null;
+  if (!canHost) return <Redirect href="/join" />;
   return <JoinTableScreen />;
 }
 

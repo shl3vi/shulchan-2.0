@@ -5,6 +5,7 @@ import { isWeb } from "@/game/api";
 import { webStoreUrl } from "@/game/remoteConfig";
 import { useRemoteConfig } from "@/game/UpdateNotice";
 import { isRtl, t } from "@/i18n";
+import { useCanHost } from "@/pwa/install";
 
 const DISMISSED = "shulchan.getTheApp.dismissed";
 
@@ -26,13 +27,15 @@ function rememberDismissed() {
 
 /**
  * Browser only: asks a guest to get the app, with a link to the store for their phone.
- * `card` sits on the join screen. `strip` sits under the table and can be closed for the visit.
+ * `card` sits on a page. `strip` sits under the table and can be closed for the visit.
+ * The installed web app never shows it: whoever is there already has LOOCHKA on this device.
  */
 export function GetTheApp({ variant }: { variant: "card" | "strip" }) {
+  const canHost = useCanHost();
   useRemoteConfig();
   const [closed, setClosed] = useState(wasDismissed);
   const url = isWeb ? webStoreUrl() : "";
-  if (!isWeb || !url || (variant === "strip" && closed)) return null;
+  if (!isWeb || canHost !== false || !url || (variant === "strip" && closed)) return null;
   const align = isRtl() ? "right" : "left";
 
   const open = () => {

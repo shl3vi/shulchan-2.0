@@ -3,7 +3,7 @@ import * as AppleAuthentication from "expo-apple-authentication";
 import * as Linking from "expo-linking";
 import * as WebBrowser from "expo-web-browser";
 import { useFocusEffect } from "expo-router";
-import { appleNonce, endHostSession, hostSession, redeemHostCode, signInUrl, signInWithApple, signInWithPassword } from "@/game/api";
+import { appleNonce, endHostSession, hostSession, isWeb, redeemHostCode, signInUrl, signInWithApple, signInWithPassword } from "@/game/api";
 import { errorText } from "@/game/errors";
 import { loadHost, saveHost, type Host } from "@/game/hostStore";
 import { t } from "@/i18n";
@@ -54,6 +54,10 @@ export function useHost() {
 
   async function signIn() {
     setError(null);
+    if (isWeb) {
+      await leaveForGoogle();
+      return;
+    }
     const back = Linking.createURL("auth");
     // The server sends the sign-in code only to the app's own link. Expo Go's link is its own (exp://),
     // so a sign-in there could never come back. Only a developer can be here, so the message is English only.
@@ -76,6 +80,20 @@ export function useHost() {
     } catch (cause) {
       setError(errorText(cause));
     } finally {
+      setBusy(false);
+    }
+  }
+
+  /** The web app signs in on Google's own page and comes back to /play/auth (src/app/auth.tsx). A popup would get lost on an iPhone. */
+  async function leaveForGoogle() {
+    setBusy(true);
+    try {
+      const url = await signInUrl(`${location.origin}/play/auth`);
+      // Going back from Google can bring this very page back, still waiting.
+      window.addEventListener("pageshow", () => setBusy(false), { once: true });
+      location.assign(url);
+    } catch (cause) {
+      setError(errorText(cause));
       setBusy(false);
     }
   }

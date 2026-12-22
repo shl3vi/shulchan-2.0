@@ -12,7 +12,7 @@ export type SeatPlayer = {
   personKey?: string;
   seat: number;
   pendingRemoval?: boolean;
-  /** Joined from a browser. A browser player is a guest and is never made admin. */
+  /** Joined from a browser as a guest, so never made admin. A host who opened the table from the web app is not marked. */
   web?: boolean;
 };
 

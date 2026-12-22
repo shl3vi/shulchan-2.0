@@ -21,12 +21,25 @@ function verifies(verifier: string, challenge: string) {
 }
 
 /** The only place the code may be sent is the app's own link, so no other address can catch it. */
-export function returnUrl(value: string) {
+/** Where the installed web app waits for the sign-in code, on this site and no other. */
+const WEB_RETURN = "/play/auth";
+
+/** This site's own address, known from where Google sends people back to. Empty when Google sign-in is not set up. */
+function siteOrigin() {
+  try {
+    return new URL(redirectUri()).origin;
+  } catch {
+    return "";
+  }
+}
+
+export function returnUrl(value: string, site = siteOrigin()) {
   try {
     const url = new URL(value);
     if (url.username || url.password || url.search || url.hash) return "";
     const path = url.pathname === "/" ? "" : url.pathname.replace(/\/+$/, "");
     if (url.protocol === `${APP_SCHEME}:` && url.hostname === "auth" && path === "") return `${APP_SCHEME}://auth`;
+    if (site && url.origin === site && path === WEB_RETURN) return `${site}${WEB_RETURN}`;
     return "";
   } catch {
     return "";
@@ -206,6 +219,11 @@ authRouter.get("/auth/callback", async (req, res) => {
   const googleCode = String(req.query.code ?? "");
   const state = String(req.query.state ?? "");
   const pending = readPending(await redis.getDel(`oauth:${state}`));
+  // The web app has no window to close: whoever said no at Google goes back to the page they came from.
+  if (!googleCode && pending && !pending.back.startsWith(`${APP_SCHEME}:`)) {
+    res.redirect(pending.back);
+    return;
+  }
   if (!googleCode || !pending) {
     signInProblem(req, res, 400, "expired");
     return;

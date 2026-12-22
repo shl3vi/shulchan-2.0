@@ -12,7 +12,7 @@ function defaultApiUrl() {
 
 export const API_URL = process.env.EXPO_PUBLIC_API_URL || defaultApiUrl();
 
-/** True in the browser build. A browser player is a guest: no sign-in, no opening tables, never admin. */
+/** True in the browser build, both in a browser tab and installed. `useCanHost` in src/pwa/install.ts tells the two apart. */
 export const isWeb = Platform.OS === "web";
 
 async function post<T>(path: string, body: unknown, headers?: Record<string, string>): Promise<T> {
@@ -31,6 +31,29 @@ async function post<T>(path: string, body: unknown, headers?: Record<string, str
 const pendingCodes = new Map<string, Promise<{ token: string; email: string; name?: string }>>();
 let signInVerifier: string | null = null;
 
+/**
+ * On the web, signing in leaves the page for Google and comes back to a fresh one, so the verifier waits in the
+ * browser's storage meanwhile. It is taken out on the first use, and is worthless once the server forgets the sign-in.
+ */
+const VERIFIER_KEY = "loochka.signIn";
+const VERIFIER_MS = 15 * 60 * 1000;
+
+function keepVerifier(verifier: string) {
+  signInVerifier = verifier;
+  if (isWeb) localStorage.setItem(VERIFIER_KEY, JSON.stringify({ verifier, at: Date.now() }));
+}
+
+function takeVerifier() {
+  if (!isWeb) return signInVerifier;
+  try {
+    const kept = JSON.parse(localStorage.getItem(VERIFIER_KEY) ?? "null") as { verifier: string; at: number } | null;
+    localStorage.removeItem(VERIFIER_KEY);
+    return kept && Date.now() - kept.at < VERIFIER_MS ? kept.verifier : null;
+  } catch {
+    return null;
+  }
+}
+
 /** Another app can catch the redirect, so the code only redeems together with this verifier, which never leaves the phone until then. */
 export async function signInUrl(back: string) {
   const bytes = Crypto.getRandomBytes(32);
@@ -39,7 +62,7 @@ export async function signInUrl(back: string) {
     encoding: Crypto.CryptoEncoding.BASE64,
   });
   const challenge = digest.replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
-  signInVerifier = verifier;
+  keepVerifier(verifier);
   return `${API_URL}/auth/google?${new URLSearchParams({ return: back, challenge })}`;
 }
 
@@ -71,7 +94,7 @@ export function signInWithPassword(username: string, password: string) {
 export function redeemHostCode(code: string) {
   const existing = pendingCodes.get(code);
   if (existing) return existing;
-  const verifier = signInVerifier;
+  const verifier = takeVerifier();
   if (!verifier) return Promise.reject(new ServerError("sign-in-expired", "Sign-in expired. Try again."));
   const pending = post<{ token: string; email: string; name?: string }>("/auth/session", { code, verifier }).finally(() => {
     pendingCodes.delete(code);

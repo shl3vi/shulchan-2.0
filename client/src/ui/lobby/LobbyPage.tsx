@@ -101,12 +101,16 @@ const styles = StyleSheet.create({
     backgroundColor: "#5c4dd8",
     opacity: 0.22,
   },
-  header: { flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 22, marginBottom: 14 },
+  // On a computer the page stays a phone-sized column in the middle.
+  header: { width: "100%", maxWidth: 520, alignSelf: "center", flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 22, marginBottom: 14 },
   headerRtl: { flexDirection: "row-reverse" },
   title: { flex: 1, color: "#f7f7fc", fontSize: 22, fontWeight: "900" },
   scroll: { flex: 1 },
-  scrollContent: { paddingHorizontal: 22, paddingTop: 4, paddingBottom: 24 },
+  scrollContent: { width: "100%", maxWidth: 520, alignSelf: "center", paddingHorizontal: 22, paddingTop: 4, paddingBottom: 24 },
   footer: {
+    width: "100%",
+    maxWidth: 520,
+    alignSelf: "center",
     paddingHorizontal: 22,
     paddingTop: 4,
     borderTopWidth: 1,

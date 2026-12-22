@@ -64,6 +64,24 @@ test("the sign-in code goes only to the app's own link", () => {
   assert.equal(returnUrl("shulchan://auth/"), "shulchan://auth");
 });
 
+test("the web app on this site can receive the sign-in code, on its one page", () => {
+  const site = "https://loochka.com";
+  assert.equal(returnUrl("https://loochka.com/play/auth", site), "https://loochka.com/play/auth");
+  assert.equal(returnUrl("https://loochka.com/play/auth/", site), "https://loochka.com/play/auth");
+  for (const address of [
+    "https://loochka.com/play",
+    "https://loochka.com/play/auth/extra",
+    "https://loochka.com/play/auth?next=1",
+    "https://loochka.com/play/auth#x",
+    "https://user@loochka.com/play/auth",
+    "http://loochka.com/play/auth",
+    "https://loochka.com:8443/play/auth",
+    "https://loochka.com.evil.example/play/auth",
+    "https://evil.example/play/auth",
+  ]) assert.equal(returnUrl(address, site), "", address);
+  assert.equal(returnUrl("https://loochka.com/play/auth", ""), "");
+});
+
 test("no other address can catch the sign-in code", () => {
   for (const address of [
     "exp://localhost:8081/--/auth",

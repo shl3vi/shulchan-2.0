@@ -7,20 +7,23 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { isWeb } from "@/game/api";
 import { useGameSession } from "@/game/GameSession";
 import { useSavedName } from "@/game/nameStore";
-import { updateMode } from "@/game/remoteConfig";
+import { appVersion, updateMode } from "@/game/remoteConfig";
 import { UpdateNotice, useRemoteConfig } from "@/game/UpdateNotice";
 import { useHost } from "@/game/useHost";
 import { useKeyboardInset } from "@/game/useKeyboardInset";
 import { isRtl, LOCALES, LOCALE_LABEL, locale, setLocale, subscribeLocale, t } from "@/i18n";
+import { useCanHost } from "@/pwa/install";
 import { BottomSheet } from "@/ui/BottomSheet";
 import { ConfirmDialog } from "@/ui/ConfirmDialog";
 import { NameEditor } from "@/ui/NameEditor";
 import * as Application from "expo-application";
 import * as Updates from "expo-updates";
 
-/** A browser is for guests: it can join a table from a link or code, but not sign in or open one. */
+/** A browser tab is for guests: it can join a table from a link or code. The installed web app gets the same home as the phone app. */
 export default function HomeScreen() {
-  if (isWeb) return <Redirect href="/join" />;
+  const canHost = useCanHost();
+  if (canHost === null) return null;
+  if (!canHost) return <Redirect href="/join" />;
   return <AppHome />;
 }
 
@@ -375,14 +378,15 @@ function AppHome() {
  * a tester is asked for, and they tell a store build apart from an update.
  */
 function AboutRows({ align }: { align: "left" | "right" }) {
-  const version = Application.nativeApplicationVersion ?? "?";
+  const version = Application.nativeApplicationVersion ?? (appVersion() || "?");
   const build = Application.nativeBuildVersion;
   const update = Updates.isEmbeddedLaunch || !Updates.updateId ? t("aboutBuiltIn") : Updates.updateId.slice(0, 8);
   const rows: [string, string][] = [
     [t("aboutVersion"), build ? `${version} (${build})` : version],
-    [t("aboutUpdate"), update],
   ];
-  if (!Updates.isEmbeddedLaunch && Updates.createdAt) rows.push([t("aboutUpdated"), Updates.createdAt.toLocaleDateString()]);
+  // The web app always runs what the server has now, so it has no update to name.
+  if (!isWeb) rows.push([t("aboutUpdate"), update]);
+  if (!isWeb && !Updates.isEmbeddedLaunch && Updates.createdAt) rows.push([t("aboutUpdated"), Updates.createdAt.toLocaleDateString()]);
   return rows.map(([label, value], index) => (
     <View key={label}>
       {index > 0 ? <View style={styles.accountDivider} /> : null}
@@ -396,8 +400,9 @@ function AboutRows({ align }: { align: "left" | "right" }) {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: "#090b16" },
-  header: { paddingHorizontal: 22 },
-  body: { flex: 1, paddingHorizontal: 22 },
+  // On a computer the page stays a phone-sized column in the middle.
+  header: { width: "100%", maxWidth: 520, alignSelf: "center", paddingHorizontal: 22 },
+  body: { flex: 1, width: "100%", maxWidth: 520, alignSelf: "center", paddingHorizontal: 22 },
   backdrop: { position: "absolute", top: 0, right: 0, bottom: 0, left: 0, overflow: "hidden" },
   glowTop: {
     position: "absolute",

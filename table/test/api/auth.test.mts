@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { createHash, randomBytes } from "node:crypto";
 import test from "node:test";
-import { call, db, newIp, openTable, pkce, redis, signedInHost } from "./helpers.mts";
+import { API, call, db, newIp, openTable, pkce, redis, signedInHost } from "./helpers.mts";
 
 /** The code /auth/callback leaves in Redis once Google has confirmed the user. */
 async function googleCode(challenge: string, profile = { sub: "google-sub-1", email: "player@example.com", name: "Pat" }) {
@@ -46,6 +46,17 @@ test("Google sign-in starts only with the app's return link and a PKCE challenge
   assert.match(state, /^[a-f0-9]{32}$/);
   const pending = JSON.parse((await redis.get(`oauth:${state}`)) ?? "null");
   assert.deepEqual(pending, { back: "shulchan://auth", challenge });
+});
+
+test("saying no at Google sends the web app back to its own page, without a code", async () => {
+  const { challenge } = pkce();
+  const back = `${new URL(API).origin}/play/auth`;
+  const start = await call(`/auth/google?${new URLSearchParams({ challenge, return: back })}`, { ip: newIp(), redirect: "manual" });
+  assert.equal(start.status, 302);
+  const state = new URL(start.headers.get("location") ?? "").searchParams.get("state") ?? "";
+  const refused = await call(`/auth/callback?error=access_denied&state=${state}`, { redirect: "manual" });
+  assert.equal(refused.status, 302);
+  assert.equal(refused.headers.get("location"), back);
 });
 
 test("Google sign-in is limited per address", async () => {

@@ -5,7 +5,6 @@ import { StatusBar } from "expo-status-bar";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { isWeb } from "@/game/api";
-import { GetTheApp } from "@/game/GetTheApp";
 import { useGameSession } from "@/game/GameSession";
 import { nameProblem, playerName } from "@/game/name";
 import { saveName, useSavedName } from "@/game/nameStore";
@@ -13,6 +12,8 @@ import { updateMode } from "@/game/remoteConfig";
 import { UpdateNotice, useRemoteConfig } from "@/game/UpdateNotice";
 import { isRtl, t } from "@/i18n";
 import { errorText } from "@/game/errors";
+import { useCanHost } from "@/pwa/install";
+import { InstallCard, InstallSheet } from "@/pwa/InstallCard";
 
 // Short codes are uppercase; older tables still use lowercase UUIDs.
 function normalizeCode(code: string) {
@@ -42,6 +43,9 @@ export default function JoinScreen() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const align = isRtl() ? "right" : "left";
+  /** A browser tab has no home to go to: this page is its first. */
+  const canHost = useCanHost();
+  const [installSteps, setInstallSteps] = useState(false);
   useRemoteConfig();
   const mode = updateMode();
   const seatedName = playerName(name);
@@ -78,7 +82,7 @@ export default function JoinScreen() {
   return (
     <View style={[styles.screen, { paddingTop: insets.top + 36, paddingBottom: insets.bottom + 20 }]}>
       <StatusBar style="light" />
-      {invite || isWeb ? null : (
+      {invite || !canHost ? null : (
         <Pressable style={[styles.home, { top: insets.top + 8 }]} onPress={() => router.dismissTo("/")} hitSlop={8}>
           <Ionicons name="home" size={20} color="#f7f7fc" />
         </Pressable>
@@ -129,9 +133,10 @@ export default function JoinScreen() {
         </Pressable>
         {error ? <Text style={styles.error}>{error}</Text> : null}
       </View>
-      <GetTheApp variant="card" />
+      <InstallCard onSteps={() => setInstallSteps(true)} />
       </>
       )}
+      <InstallSheet visible={installSteps} onClose={() => setInstallSteps(false)} />
     </View>
   );
 }
@@ -153,7 +158,11 @@ const styles = StyleSheet.create({
   },
   mark: { color: "#f3a66f", fontSize: 28, fontWeight: "900", letterSpacing: 2, textAlign: "center" },
   tag: { color: "#c8ceff", textAlign: "center", marginTop: 8, marginBottom: 22, fontSize: 15 },
+  // On a computer the form stays a phone-sized column in the middle.
   felt: {
+    width: "100%",
+    maxWidth: 520,
+    alignSelf: "center",
     backgroundColor: "rgba(20, 23, 42, 0.82)",
     borderRadius: 28,
     borderWidth: 1,

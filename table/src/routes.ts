@@ -126,14 +126,17 @@ router.post("/:id/join", async (req, res) => {
       const game = gameOf(table);
       const seat = game.chooseSeat(taken, avoid);
       if (seat === undefined) throw new JoinRefused(400, "Table is full", REFUSAL.tableFull);
-      const player = { id: crypto.randomUUID(), name, secret: crypto.randomUUID(), personKey, seat, ...(web ? { web: true } : {}) };
+      // Only a signed-in host is ever given the admin secret, so its holder is the host, from the app or the installed
+      // web app. Any other browser player is a guest and is never made admin.
+      const host = table.adminSecret != null && sameSecret(adminSecret, table.adminSecret);
+      const guest = web && !host;
+      const player = { id: crypto.randomUUID(), name, secret: crypto.randomUUID(), personKey, seat, ...(guest ? { web: true } : {}) };
       await game.seat(table, player);
       table.players.push(player);
-      // Only the app can be admin. The browser cannot open a table, so it never holds the admin secret.
-      if (!web && table.adminSecret && sameSecret(adminSecret, table.adminSecret)) {
+      if (host) {
         table.adminId = player.id;
         delete table.adminSecret;
-      } else if (!web && !table.adminId) {
+      } else if (!guest && !table.adminId) {
         table.adminId = player.id;
       }
       return { player, seated: seatedCount(table) };
