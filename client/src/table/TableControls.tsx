@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useRef, useState, type ComponentRef } from "react";
 import { Modal, Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -111,9 +111,17 @@ export function TableMenu({ items }: { items: MenuItem[] }) {
   const [open, setOpen] = useState(false);
   const [asking, setAsking] = useState<MenuItem | null>(null);
   const insets = useSafeAreaInsets();
+  const button = useRef<ComponentRef<typeof View>>(null);
+  const [below, setBelow] = useState(insets.top + 56);
+  const toggle = () => {
+    // In a browser the get-the-app strip can sit above the table and push this button down, so the menu follows it.
+    if (Platform.OS === "web") button.current?.measureInWindow((_x, y, _width, height) => setBelow(y + height + 6));
+    else setBelow(insets.top + 56);
+    setOpen((value) => !value);
+  };
   return (
     <View style={menu.wrap}>
-      <Pressable style={menu.button} onPress={() => setOpen((value) => !value)} hitSlop={8}>
+      <Pressable ref={button} style={menu.button} onPress={toggle} hitSlop={8}>
         <View style={menu.bar} />
         <View style={menu.bar} />
         <View style={menu.bar} />
@@ -121,7 +129,7 @@ export function TableMenu({ items }: { items: MenuItem[] }) {
       <Modal visible={open} transparent animationType="none" onRequestClose={() => setOpen(false)}>
         <View style={menu.backdrop}>
           <Pressable style={StyleSheet.absoluteFill} onPress={() => setOpen(false)} />
-          <View style={[menu.panel, { top: insets.top + 56, right: 12 }]}>
+          <View style={[menu.panel, { top: below, right: 12 }]}>
             {items.map((item) => (
               <Pressable
                 key={item.label}

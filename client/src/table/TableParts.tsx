@@ -5,7 +5,6 @@ import { useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AdBanner } from "@/ads/AdBanner";
 import { API_URL } from "@/game/api";
-import { GetTheApp } from "@/game/GetTheApp";
 import { t, type MessageKey } from "@/i18n";
 import { LOOP_NATIVE_DRIVER } from "@/table/loopDriver";
 import { tableStyles } from "@/table/tableStyles";
@@ -161,14 +160,13 @@ export function HomeButton() {
   );
 }
 
-/** The ad slot and the get-the-app strip under every table. */
+/** The ad slot under every table. */
 export function TableFooter({ showAd }: { showAd: boolean }) {
   const insets = useSafeAreaInsets();
   const [empty, setEmpty] = useState(false);
   return (
     <View style={{ paddingBottom: insets.bottom, backgroundColor: "#090b16" }}>
       {showAd && !empty ? <View style={[styles.ad, styles.adGap]}><AdBanner onEmpty={() => setEmpty(true)} /></View> : null}
-      <GetTheApp variant="strip" />
     </View>
   );
 }

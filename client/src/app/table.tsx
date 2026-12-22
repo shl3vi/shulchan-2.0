@@ -2,6 +2,7 @@ import { useEffect } from "react";
 import { Text, View } from "react-native";
 import { StatusBar } from "expo-status-bar";
 import { useLocalSearchParams } from "expo-router";
+import { GetTheApp } from "@/game/GetTheApp";
 import { UpdateNotice } from "@/game/UpdateNotice";
 import { updateMode } from "@/game/remoteConfig";
 import { useGameSession } from "@/game/GameSession";
@@ -57,5 +58,11 @@ export default function TableScreen() {
   }
 
   const { Screen } = games[resolved];
-  return <Screen credentials={credentials} />;
+  // Above the table, never under it: there it would touch the ad banner, and a tap meant for its button could land on the ad.
+  return (
+    <View style={styles.whole}>
+      <GetTheApp variant="strip" />
+      <Screen credentials={credentials} />
+    </View>
+  );
 }

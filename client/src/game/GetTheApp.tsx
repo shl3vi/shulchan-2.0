@@ -27,7 +27,7 @@ function rememberDismissed() {
 
 /**
  * Browser only: asks a guest to get the app, with a link to the store for their phone.
- * `card` sits on a page. `strip` sits under the table and can be closed for the visit.
+ * `card` sits on a page. `strip` sits above the table and can be closed for the visit.
  * The installed web app never shows it: whoever is there already has LOOCHKA on this device.
  */
 export function GetTheApp({ variant }: { variant: "card" | "strip" }) {
@@ -107,8 +107,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 8,
     backgroundColor: "#14172a",
-    borderTopWidth: 1,
-    borderTopColor: "rgba(243, 166, 111, 0.3)",
+    borderBottomWidth: 1,
+    borderBottomColor: "rgba(243, 166, 111, 0.3)",
   },
   reverse: { flexDirection: "row-reverse" },
   stripText: { flex: 1, color: "#f7f7fc", fontWeight: "700", fontSize: 13 },

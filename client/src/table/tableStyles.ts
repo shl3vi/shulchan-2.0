@@ -3,6 +3,7 @@ import { Platform, StyleSheet } from "react-native";
 /** The screen, sheets, banners and corner buttons every game's table shares. */
 export const tableStyles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: "#090b16", ...(Platform.OS === "web" ? null : { direction: "ltr" as const }) },
+  whole: { flex: 1, backgroundColor: "#090b16" },
   updateHold: { justifyContent: "center", paddingHorizontal: 22 },
   meta: { color: "#d6d3d1", padding: 24 },
   stage: { flex: 1, minHeight: 0 },
