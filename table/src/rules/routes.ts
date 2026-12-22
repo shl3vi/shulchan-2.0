@@ -56,6 +56,14 @@ Disallow: /dev/
 Disallow: /join
 Disallow: /play
 
+# Google's ad crawler ignores the group above. It may read the web game, where the ads are.
+User-agent: Mediapartners-Google
+Allow: /
+Disallow: /api/
+Disallow: /auth/
+Disallow: /dev/
+Disallow: /join
+
 Sitemap: ${ORIGIN}/sitemap.xml
 `;
 
