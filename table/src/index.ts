@@ -71,11 +71,15 @@ app.get([...icons].map((name) => `/${name}`), (req, res, next) => {
     if (err) next(err);
   });
 });
-// AdMob's crawler checks the developer website for this file before it serves ads in the app.
-const appAdsTxt = (process.env.APP_ADS_TXT || "google.com, pub-1060524753529308, DIRECT, f08c47fec0942fa0").replace(/\n?$/, "\n");
-app.get("/app-ads.txt", (_req, res) => {
-  res.type("text/plain; charset=utf-8").set("Cache-Control", "public, max-age=3600").send(appAdsTxt);
-});
+// Google's crawlers check this site for who may sell its ads: AdMob reads app-ads.txt for the app, AdSense reads
+// ads.txt for the website. Both are the same Google account, so they say the same thing unless one is overridden.
+const googleSeller = "google.com, pub-1060524753529308, DIRECT, f08c47fec0942fa0";
+for (const [path, override] of [["/app-ads.txt", process.env.APP_ADS_TXT], ["/ads.txt", process.env.ADS_TXT]] as const) {
+  const body = (override || googleSeller).replace(/\n?$/, "\n");
+  app.get(path, (_req, res) => {
+    res.type("text/plain; charset=utf-8").set("Cache-Control", "public, max-age=3600").send(body);
+  });
+}
 /**
  * Apple reads this file when the iPhone app is installed, and from then on a tapped share link opens the app itself.
  * Only /join is listed: every other page stays in the browser. The other half is associatedDomains in client/app.json.
