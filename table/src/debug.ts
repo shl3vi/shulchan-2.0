@@ -4,6 +4,7 @@ import { z } from "zod";
 import { openTable } from "./events/ledger.js";
 import { allGames, gameFor, type GameKind } from "./games/index.js";
 import type { GameDebug } from "./games/types.js";
+import { endRoom, mediaRoom } from "./livekit.js";
 import { playerName } from "./name.js";
 import { assignAdmin, releaseSeat, tablePassword } from "./players.js";
 import { readSchema } from "./schema.js";
@@ -162,10 +163,9 @@ async function addPlayer(config: DebugConfig, name: string) {
 }
 
 async function removePlayer(config: DebugConfig, playerId: string) {
-  await withTable(config.tableId, async (table) => {
-    await releaseSeat(table, playerId);
-  });
+  const ended = await withTable(config.tableId, async (table) => releaseSeat(table, playerId));
   await publishTable(config.tableId);
+  if (typeof ended === "number") await endRoom(mediaRoom(config.tableId, ended));
 }
 
 async function changeAdmin(config: DebugConfig, playerId: string) {

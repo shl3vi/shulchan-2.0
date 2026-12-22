@@ -5,7 +5,8 @@ import { appleBody, readSchema, sessionBody } from "./schema.js";
 import { deleteAppleAccountRecord, deleteHostSession, readAppleAccount, readHostSession, saveAppleAccount, saveHostSession, type Host } from "./signIns.js";
 import { assertReviewAccount, deletePasswordAccount } from "./passwordSignIn.js";
 import { allowSignIn } from "./signInLimit.js";
-import { deleteHostAccount, redis } from "./store.js";
+import { closeTable } from "./closeTable.js";
+import { deleteHostAccount, openHostTables, redis } from "./store.js";
 
 export const APP_SCHEME = "shulchan";
 const CODE_SECONDS = 60;
@@ -459,6 +460,10 @@ authRouter.delete("/auth/account", async (req, res) => {
     return;
   }
   const token = header?.startsWith("Bearer ") ? header.slice(7) : "";
+  // Closed one by one first, so whoever is there is told and the video ends. "signed-in" is every local dev host.
+  if (host.email !== "signed-in") {
+    for (const row of await openHostTables(host.email)) await closeTable(row.id, row.record.mediaEpoch, "deleted");
+  }
   await deleteAppleAccount(host.sub);
   await deleteHostAccount(host.email, token);
   await deletePasswordAccount(host.sub);

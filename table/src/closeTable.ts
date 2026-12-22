@@ -6,9 +6,10 @@ import { removeTable } from "./store.js";
 
 /**
  * Why a table closed. The app words the first four for whoever is still there: nobody played, it was paused
- * too long, its host opened a new table, or an admin closed it after a report. "empty" has nobody left to tell.
+ * too long, its host opened a new table, or an admin closed it after a report. "deleted" is the host deleting
+ * their account; the app only says the table is gone. "empty" has nobody left to tell.
  */
-export type CloseReason = "idle" | "paused" | "replaced" | "moderated" | "empty";
+export type CloseReason = "idle" | "paused" | "replaced" | "moderated" | "deleted" | "empty";
 
 let io: Server | null = null;
 
@@ -21,7 +22,7 @@ export function closeTablesThrough(server: Server) {
 export async function closeTable(tableId: string, epoch: number | undefined, reason: CloseReason) {
   // An empty table's stats were already sent when its last player left.
   if (reason !== "empty") {
-    await (reason === "replaced" ? summarizeClosed(tableId) : summarizeIdle(tableId)).catch((error) => {
+    await (reason === "replaced" || reason === "deleted" ? summarizeClosed(tableId) : summarizeIdle(tableId)).catch((error) => {
       reportCaught(tableId, error, "close");
     });
   }

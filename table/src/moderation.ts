@@ -5,7 +5,7 @@ import { pool } from "./db.js";
 import { isDebugTable } from "./debug.js";
 import { reportCaught } from "./events/report.js";
 import { notePlayers } from "./events/ledger.js";
-import { mediaRooms, removeFromRoom } from "./livekit.js";
+import { endRoom, mediaRoom } from "./livekit.js";
 import { releaseSeat, sameSecret, seatedCount, tablePassword } from "./players.js";
 import { CURRENT_RECORD, publishTable, readTable, TableNotFound, withTable } from "./store.js";
 
@@ -70,13 +70,17 @@ async function tablesWithDevice(deviceId: string) {
  */
 export async function removeDevice(tableId: string, deviceId: string) {
   const key = banValue(deviceId);
-  let result: { removed: string[]; seated: number; epoch: number | undefined };
+  let result: { removed: string[]; seated: number; ended: number[] };
   try {
     result = await withTable(tableId, async (table) => {
       const removed = table.players.filter((player) => !player.pendingRemoval && player.personKey?.toLowerCase() === key).map((player) => player.id);
-      for (const id of removed) await releaseSeat(table, id);
+      const ended: number[] = [];
+      for (const id of removed) {
+        const epoch = await releaseSeat(table, id);
+        if (epoch !== undefined) ended.push(epoch);
+      }
       if (removed.length > 0 && !isDebugTable(tableId)) table.password = tablePassword();
-      return { removed, seated: seatedCount(table), epoch: table.mediaEpoch };
+      return { removed, seated: seatedCount(table), ended };
     });
   } catch (error) {
     if (error instanceof TableNotFound) return null;
@@ -85,10 +89,9 @@ export async function removeDevice(tableId: string, deviceId: string) {
   if (result.removed.length === 0) return 0;
   await publishTable(tableId);
   await notePlayers(tableId, result.seated);
-  for (const playerId of result.removed) {
-    for (const room of mediaRooms(tableId, result.epoch, true)) {
-      await removeFromRoom(room, playerId).catch((error: unknown) => reportCaught(tableId, error, "livekit-remove"));
-    }
+  // The table has moved to its next video room, so a video token they kept fits nothing.
+  for (const epoch of result.ended) {
+    await endRoom(mediaRoom(tableId, epoch)).catch((error: unknown) => reportCaught(tableId, error, "livekit-remove"));
   }
   return result.removed.length;
 }

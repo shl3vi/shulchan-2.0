@@ -1,4 +1,4 @@
-import { AccessToken, RoomServiceClient } from "livekit-server-sdk";
+import { AccessToken, RoomServiceClient, TrackSource } from "livekit-server-sdk";
 
 const TOKEN_TTL = "5m";
 
@@ -20,7 +20,17 @@ export async function liveKitToken(room: string, identity: string, name: string)
   const config = liveKitConfig();
   if (!config) throw new VideoUnavailable();
   const token = new AccessToken(config.key, config.secret, { identity, name, ttl: TOKEN_TTL });
-  token.addGrant({ roomJoin: true, room, canPublish: true, canSubscribe: true });
+  token.addGrant({
+    roomJoin: true,
+    room,
+    // Only openRoom makes rooms, so a saved token cannot bring back one that was closed (see openRoom).
+    roomCreate: false,
+    canPublish: true,
+    // A seat sends a camera and a voice. Without this list a token could also share a screen.
+    canPublishSources: [TrackSource.CAMERA, TrackSource.MICROPHONE],
+    canPublishData: false,
+    canSubscribe: true,
+  });
   return {
     token: await token.toJwt(),
     url: config.url,
@@ -55,27 +65,35 @@ function roomClient() {
   return new RoomServiceClient(config.url.replace(/^wss:/, "https:"), config.key, config.secret);
 }
 
-/** A token only gates joining, so a removed player stays on camera until the room drops them. */
-export async function removeFromRoom(room: string, identity: string) {
+/**
+ * Makes the room before anyone is given a token for it. LiveKit runs with automatic room creation off
+ * (`room.auto_create: false` in its config, or the project's settings in LiveKit Cloud), so this is the only way a
+ * room starts, and a token kept from a room that ended opens nothing. Making a room that is there changes nothing.
+ */
+export async function openRoom(room: string) {
   const rooms = roomClient();
-  if (!rooms) return;
-  try {
-    await rooms.removeParticipant(room, identity);
-  } catch (error) {
-    if ((error as { status?: number }).status === 404) return;
-    throw error;
-  }
+  if (!rooms) throw new VideoUnavailable();
+  await rooms.createRoom({ name: room });
 }
 
-/** Drops the room itself. A saved token can recreate it, so a pause keeps deleting the old one. */
+const END_TRIES = 3;
+
+/**
+ * Drops the room and everyone in it. LiveKit cannot take back a token, so this is also how someone who left or was
+ * removed is kept out: the table moves to its next room (releaseSeat), and their token only fits the one that ended.
+ */
 export async function endRoom(room: string) {
   const rooms = roomClient();
   if (!rooms) return;
-  try {
-    await rooms.deleteRoom(room);
-  } catch (error) {
-    if ((error as { status?: number }).status === 404) return;
-    throw error;
+  for (let attempt = 1; ; attempt += 1) {
+    try {
+      await rooms.deleteRoom(room);
+      return;
+    } catch (error) {
+      if ((error as { status?: number }).status === 404) return;
+      if (attempt >= END_TRIES) throw error;
+      await new Promise((resolve) => setTimeout(resolve, 300));
+    }
   }
 }
 

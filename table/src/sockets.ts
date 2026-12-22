@@ -8,7 +8,7 @@ import { gameFor, gameOf, kindOf } from "./games/index.js";
 import { assignAdmin, releaseSeat, sameSecret, seatedCount, tablePassword } from "./players.js";
 import { isDebugTable } from "./debug.js";
 import { allowSocketEvent } from "./http.js";
-import { endRoom, mediaRoom, mediaRooms, removeFromRoom } from "./livekit.js";
+import { endRoom, mediaRoom } from "./livekit.js";
 import { setPaused } from "./idle.js";
 import { pauseBody, playerBody, readSchema } from "./schema.js";
 import { blockedSeatIds } from "./safety.js";
@@ -103,6 +103,14 @@ export function attachSockets(io: Server) {
       if (current) socket.emit("state", await personal(current, playerId));
     }
 
+    /** Ends a video room the table has moved on from. */
+    async function endOldRoom(epoch: number | undefined, route: string) {
+      if (epoch === undefined) return;
+      await endRoom(mediaRoom(tableId, epoch)).catch((error: unknown) => {
+        reportCaught(tableId, error, route, kind);
+      });
+    }
+
     function requireAdmin(current: TableRecord) {
       if (connected.id !== current.adminId) throw new TableRefused("forbidden", "Not the table admin", REFUSAL.notAdmin);
     }
@@ -142,19 +150,18 @@ export function attachSockets(io: Server) {
         current.mediaEpoch = previous + 1;
         return previous;
       }).then(async (previous) => {
-        if (typeof previous !== "number") return;
-        await endRoom(mediaRoom(tableId, previous)).catch((error: unknown) => {
-          reportCaught(tableId, error, "livekit-silence", kind);
-        });
+        if (typeof previous === "number") await endOldRoom(previous, "livekit-silence");
       });
     });
 
     onEvent("leave", () => {
       void change("Cannot leave", "leave", async (current) => {
-        await releaseSeat(current, connected.id);
-        return { seated: seatedCount(current), epoch: current.mediaEpoch };
+        const ended = await releaseSeat(current, connected.id);
+        return { seated: seatedCount(current), epoch: current.mediaEpoch, ended };
       }).then(async (left) => {
         if (left === undefined) return;
+        // The app hangs up by itself, but leaving the seat must end the video whatever the phone does.
+        await endOldRoom(left.ended, "livekit-leave");
         await notePlayers(tableId, left.seated);
         // The last one out closes the table, so it does not stay open, and in its host's way, for half an hour.
         if (left.seated === 0 && !isDebugTable(tableId)) await closeTable(tableId, left.epoch, "empty");
@@ -186,20 +193,14 @@ export function attachSockets(io: Server) {
       }
       return change("Cannot remove player", "remove-player", async (current) => {
         requireAdmin(current);
-        await releaseSeat(current, parsed.playerId);
+        const ended = await releaseSeat(current, parsed.playerId);
         // The removed player still knows the old password, so it must not let them back in.
         if (!isDebugTable(tableId)) current.password = tablePassword();
-        return { seated: seatedCount(current), epoch: current.mediaEpoch };
+        return { seated: seatedCount(current), ended };
       }).then(async (result) => {
         if (result === undefined) return;
+        await endOldRoom(result.ended, "livekit-remove");
         await notePlayers(tableId, result.seated);
-        // After a pause the video room is `tableId:epoch`. Drop them from the current
-        // room, the bare table room and the previous epoch, in case a pause is mid-flight.
-        for (const room of mediaRooms(tableId, result.epoch, true)) {
-          await removeFromRoom(room, parsed.playerId).catch((error: unknown) => {
-            reportCaught(tableId, error, "livekit-remove", kind);
-          });
-        }
       });
     });
 

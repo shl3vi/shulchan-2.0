@@ -1,7 +1,7 @@
 import { codeOf, messageOf, REFUSAL, type RefusalCode } from "./errors.js";
 import { Router } from "express";
 import { gameFor, gameOf, kindOf, requestedKind } from "./games/index.js";
-import { liveKitToken, mediaRoom, VideoUnavailable } from "./livekit.js";
+import { endRoom, liveKitToken, mediaRoom, openRoom, VideoUnavailable } from "./livekit.js";
 import { readHost } from "./auth.js";
 import { nameProblem, playerName } from "./name.js";
 import { avoidSeats, blockPerson, blockedSeatIds, storeReport, unblockPerson } from "./safety.js";
@@ -13,7 +13,7 @@ import { sameSecret, seatedCount, tablePassword } from "./players.js";
 import { clearPasswordFailures, noteWrongPassword, passwordRetryAfter } from "./password.js";
 import { closeTable } from "./closeTable.js";
 import { isBanned } from "./moderation.js";
-import { HostTableLimit, insertHostTable, openHostTables, publishTable, readTable, RECORD_VERSION, TableNotFound, withTable, type TableRecord } from "./store.js";
+import { HostTableLimit, insertHostTable, openHostTables, publishTable, readTable, RECORD_VERSION, TABLE_UNCHANGED, TableNotFound, withTable, type SeatPlayer, type TableRecord } from "./store.js";
 
 export const router = Router();
 // No 0/O or 1/I, so a code read aloud or copied by hand still matches.
@@ -166,46 +166,64 @@ router.post("/:id/join", async (req, res) => {
   }
 });
 
+/** The table can move to another video room while a token is being made. Then it is made again for the new room. */
+const VIDEO_TRIES = 3;
+
 router.post("/:id/livekit", async (req, res) => {
-  const table = await readTable(String(req.params.id));
+  const id = String(req.params.id);
+  let table = await readTable(id);
   if (!table) {
     res.status(404).json({ error: "Game not found", code: REFUSAL.notFound });
     return;
   }
+  const kind = kindOf(table);
   const body = readSchema(liveKitBody, req.body);
   if (!body) {
-    reportError({ area: "validation", route: "livekit", tableId: table.id, kind: kindOf(table) });
+    reportError({ area: "validation", route: "livekit", tableId: id, kind });
     res.status(400).json({ error: "Invalid request", code: REFUSAL.invalid });
     return;
   }
-  const playerId = body.playerId;
-  const secret = body.secret;
-  const player = table.players.find((seat) => sameSecret(playerId, seat.id) && sameSecret(secret, seat.secret));
-  if (!player) {
-    reportError({ area: "auth", route: "livekit", tableId: table.id, kind: kindOf(table) });
-    res.status(401).json({ error: "Invalid player", code: REFUSAL.notSeated });
-    return;
-  }
-  if (table.paused || table.closing) {
-    res.status(403).json({ error: "Table is paused", code: REFUSAL.paused });
-    return;
-  }
+  // Someone who left or was removed mid-hand stays listed until the hand ends, but gets no more video.
+  const holds = (seat: SeatPlayer) => !seat.pendingRemoval && sameSecret(body.playerId, seat.id) && sameSecret(body.secret, seat.secret);
   try {
-    const fresh = await readTable(table.id);
-    const still = fresh?.players.find((seat) => sameSecret(playerId, seat.id) && sameSecret(secret, seat.secret));
-    if (!fresh || !still) {
-      res.status(401).json({ error: "Invalid player", code: REFUSAL.notSeated });
+    for (let attempt = 0; attempt < VIDEO_TRIES; attempt += 1) {
+      const player: SeatPlayer | undefined = table?.players.find(holds);
+      if (!table || !player) {
+        reportError({ area: "auth", route: "livekit", tableId: id, kind });
+        res.status(401).json({ error: "Invalid player", code: REFUSAL.notSeated });
+        return;
+      }
+      if (table.paused || table.closing) {
+        res.status(403).json({ error: "Table is paused", code: REFUSAL.paused });
+        return;
+      }
+      // Noted before the token exists, so the table is sure to change rooms when this player goes.
+      if (!player.video) {
+        await withTable(id, async (current) => {
+          const seat = current.players.find(holds);
+          if (!seat || seat.video) return TABLE_UNCHANGED;
+          seat.video = true;
+        });
+      }
+      const room = mediaRoom(id, table.mediaEpoch);
+      await openRoom(room);
+      // Read again now the room is there. If the table closed, paused or moved on meanwhile, it ended this room
+      // before it was made, so it is ended here.
+      table = await readTable(id);
+      const current = table != null && !table.paused && !table.closing && mediaRoom(id, table.mediaEpoch) === room;
+      if (!current) {
+        await endRoom(room);
+        continue;
+      }
+      if (!table!.players.some((seat) => holds(seat) && seat.video)) continue;
+      res.json(await liveKitToken(room, player.id, player.name));
+      await noteVideo(id);
       return;
     }
-    if (fresh.paused || fresh.closing) {
-      res.status(403).json({ error: "Table is paused", code: REFUSAL.paused });
-      return;
-    }
-    res.json(await liveKitToken(mediaRoom(fresh.id, fresh.mediaEpoch), still.id, still.name));
-    await noteVideo(table.id);
+    res.status(503).json({ error: "Video is not available", code: REFUSAL.videoOff });
   } catch (error) {
-    if (error instanceof VideoUnavailable) reportError({ area: "video", route: "livekit", tableId: table.id, kind: kindOf(table) });
-    else reportCaught(table.id, error, "livekit", kindOf(table));
+    if (error instanceof VideoUnavailable) reportError({ area: "video", route: "livekit", tableId: id, kind });
+    else reportCaught(id, error, "livekit", kind);
     const status = error instanceof VideoUnavailable ? 503 : 500;
     res.status(status).json({ error: "Video is not available", code: REFUSAL.videoOff });
   }

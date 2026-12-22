@@ -1,5 +1,5 @@
 import { Platform } from "react-native";
-import { Room, RoomEvent, Track, type RemoteTrack, type VideoTrack } from "livekit-client";
+import { DisconnectReason, Room, RoomEvent, Track, type RemoteTrack, type VideoTrack } from "livekit-client";
 import { liveKitToken } from "@/game/api";
 import type { VideoQuality } from "@/game/remoteConfig";
 import type { Credentials } from "@/game/types";
@@ -65,6 +65,9 @@ export function startTableVideo(
   let stopped = false;
   let connected = false;
   let blocked = new Set<string>();
+  /** Players muted or hidden on this phone. Kept here because a change of room starts everyone afresh. */
+  const quiet = new Set<string>();
+  const unseen = new Set<string>();
 
   /**
    * Enforced by the LiveKit server: a blocked identity cannot subscribe to this
@@ -131,7 +134,9 @@ export function startTableVideo(
     })();
   };
 
-  room.on(RoomEvent.TrackSubscribed, (track, _publication, participant) => {
+  room.on(RoomEvent.TrackSubscribed, (track, publication, participant) => {
+    if (quiet.has(participant.identity)) participant.setVolume(0);
+    if (publication.source === Track.Source.Camera && unseen.has(participant.identity)) publication.setSubscribed(false);
     if (blocked.has(participant.identity)) applySubscriptions(participant.identity);
     else playVoice(track);
     sync();
@@ -149,11 +154,20 @@ export function startTableVideo(
   room.on(RoomEvent.LocalTrackUnpublished, sync);
   room.on(RoomEvent.TrackMuted, sync);
   room.on(RoomEvent.TrackUnmuted, sync);
-  room.on(RoomEvent.Disconnected, () => {
+  room.on(RoomEvent.Disconnected, (reason) => {
     dropVoices();
+    connected = false;
+    if (stopped) return;
     onTracks(new Map());
+    // Someone left or was removed, so the table moved to a new room that their old token does not fit. This player
+    // follows with the camera and mic as they were. If the table paused or closed instead, the server refuses a token.
+    if (reason === DisconnectReason.ROOM_DELETED) {
+      moves += 1;
+      void start();
+      return;
+    }
     onMic(false);
-    if (!stopped) onDown();
+    onDown();
   });
 
   /**
@@ -171,12 +185,27 @@ export function startTableVideo(
     }
   };
 
-  void (async () => {
-    try {
-      await registerLiveKit();
+  /** The table may change rooms between the token and the connection. A second token is then for the new room. */
+  const connect = async () => {
+    for (let last = false; !stopped; last = true) {
       const session = await liveKitToken(credentials.gameId, credentials.playerId, credentials.playerSecret);
       if (stopped) return;
-      await room.connect(session.url, session.token);
+      try {
+        await room.connect(session.url, session.token);
+        return;
+      } catch (error) {
+        if (last) throw error;
+      }
+    }
+  };
+
+  /** Counts room changes, so a start that was overtaken by one leaves the video to the next. */
+  let moves = 0;
+  const start = async () => {
+    const moved = moves;
+    try {
+      await registerLiveKit();
+      await connect();
       if (stopped) {
         room.disconnect();
         return;
@@ -199,28 +228,34 @@ export function startTableVideo(
       onMic(desired.mic && room.localParticipant.isMicrophoneEnabled);
       sync();
     } catch {
-      shutdown(true);
+      // A room that ended while the camera was starting has already begun again on its own.
+      if (moved === moves) shutdown(true);
     }
-  })();
+  };
+  void start();
 
   return {
     disconnect: shutdown,
     setMic(enabled: boolean) {
       if (stopped) return Promise.resolve();
       onMic(enabled);
+      // Still connecting: `start` turns on what `desired` asks for once it is through.
+      if (!connected) return Promise.resolve();
       return room.localParticipant.setMicrophoneEnabled(enabled).catch((error: unknown) => {
         if (web && denied(error)) onDenied("microphone");
         onMic(false);
       });
     },
     setCamera(enabled: boolean) {
-      if (stopped) return Promise.resolve();
+      if (stopped || !connected) return Promise.resolve();
       return room.localParticipant.setCameraEnabled(enabled).then(() => sync(), (error: unknown) => {
         if (web && denied(error)) onDenied("camera");
         throw error;
       });
     },
     mute(identity: string, muted: boolean) {
+      if (muted) quiet.add(identity);
+      else quiet.delete(identity);
       room.remoteParticipants.get(identity)?.setVolume(muted ? 0 : 1);
     },
     block(ids: string[]) {
@@ -231,6 +266,8 @@ export function startTableVideo(
       for (const identity of new Set([...previous, ...blocked])) applySubscriptions(identity);
     },
     hide(identity: string, hidden: boolean) {
+      if (hidden) unseen.add(identity);
+      else unseen.delete(identity);
       const publication = room.remoteParticipants.get(identity)?.getTrackPublication(Track.Source.Camera) as { setSubscribed?: (subscribed: boolean) => void } | undefined;
       publication?.setSubscribed?.(!hidden);
     },

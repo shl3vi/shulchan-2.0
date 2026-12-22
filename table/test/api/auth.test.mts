@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { createHash, randomBytes } from "node:crypto";
 import test from "node:test";
-import { API, call, db, newIp, openTable, pkce, redis, signedInHost } from "./helpers.mts";
+import { API, call, db, newIp, openTable, phone, pkce, redis, signedInHost, tableWith, waitFor } from "./helpers.mts";
 
 /** The code /auth/callback leaves in Redis once Google has confirmed the user. */
 async function googleCode(challenge: string, profile = { sub: "google-sub-1", email: "player@example.com", name: "Pat" }) {
@@ -116,6 +116,14 @@ test("Apple sign-in refuses a malformed identity token without calling Apple", a
   assert.equal((await call("/auth/apple", { body: { identityToken: expired, nonce } })).status, 401);
   const noneAlg = `${encode({ alg: "none" })}.${encode({ iss: "https://appleid.apple.com", aud: "com.loochka", sub: "x", exp: 9e9 })}.`;
   assert.equal((await call("/auth/apple", { body: { identityToken: noneAlg, nonce } })).status, 401);
+});
+
+test("deleting the account tells whoever is at the host's table that it closed", async () => {
+  const { table, others } = await tableWith(["Guest"]);
+  const guest = await phone(table, others[0]!);
+  const closed = waitFor(guest.socket, "closed");
+  assert.equal((await call("/auth/account", { method: "DELETE", headers: table.host.auth })).status, 200);
+  assert.deepEqual(await closed, { reason: "deleted" });
 });
 
 test("deleting the account signs the host out and closes their tables", async () => {

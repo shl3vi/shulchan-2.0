@@ -23,7 +23,11 @@ export function assignAdmin(table: TableRecord, playerId: string | null) {
   table.adminId = playerId ?? undefined;
 }
 
-export async function releaseSeat(table: TableRecord, playerId: string) {
+/**
+ * Takes a player out of their seat. If they had video, the table moves to its next video room, and the number of the
+ * one it left is returned: the caller ends that room once the table is saved. Everyone else's app follows by itself.
+ */
+export async function releaseSeat(table: TableRecord, playerId: string): Promise<number | undefined> {
   const player = table.players.find((seat) => seat.id === playerId);
   if (!player) throw new TableRefused("invalid", "Player not found", REFUSAL.playerGone);
   if (table.adminId === player.id) {
@@ -33,9 +37,15 @@ export async function releaseSeat(table: TableRecord, playerId: string) {
     assignAdmin(table, next);
   }
   const game = gameOf(table);
+  let ended: number | undefined;
   if (!player.pendingRemoval) {
     await game.unseat(table, player);
     player.pendingRemoval = true;
+    if (player.video) {
+      ended = table.mediaEpoch ?? 0;
+      table.mediaEpoch = ended + 1;
+    }
   }
   await game.dropDeparted(table);
+  return ended;
 }

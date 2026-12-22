@@ -75,6 +75,8 @@ rtc:
   node_ip: ${ip}
 keys:
   devkey: secret
+room:
+  auto_create: false
 `,
 );
 

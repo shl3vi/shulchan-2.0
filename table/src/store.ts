@@ -14,6 +14,8 @@ export type SeatPlayer = {
   pendingRemoval?: boolean;
   /** Joined from a browser as a guest, so never made admin. A host who opened the table from the web app is not marked. */
   web?: boolean;
+  /** Was given a video token, so the table changes its video room when they go. */
+  video?: boolean;
 };
 
 /** The game's own part of the table. Only that game's folder reads inside it. */
@@ -44,7 +46,7 @@ export type TableRecord = {
   idleCloseAt?: number;
   /** Set once the idle fuse has burned out, so a late action cannot save the table. */
   closing?: boolean;
-  /** Bumped on each pause so a token issued before the pause cannot rejoin. */
+  /** Which video room the table is in. Bumped on each pause, and when someone with a video token goes, so old tokens fit no room in use. */
   mediaEpoch?: number;
   players: SeatPlayer[];
   game: GameState;
