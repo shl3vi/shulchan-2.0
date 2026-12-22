@@ -12,8 +12,7 @@ import { updateMode } from "@/game/remoteConfig";
 import { UpdateNotice, useRemoteConfig } from "@/game/UpdateNotice";
 import { isRtl, t } from "@/i18n";
 import { errorText } from "@/game/errors";
-import { useCanHost } from "@/pwa/install";
-import { InstallCard, InstallSheet } from "@/pwa/InstallCard";
+import { OwnTableCard } from "@/pwa/OwnTableCard";
 
 // Short codes are uppercase; older tables still use lowercase UUIDs.
 function normalizeCode(code: string) {
@@ -43,9 +42,6 @@ export default function JoinScreen() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const align = isRtl() ? "right" : "left";
-  /** A browser tab has no home to go to: this page is its first. */
-  const canHost = useCanHost();
-  const [installSteps, setInstallSteps] = useState(false);
   useRemoteConfig();
   const mode = updateMode();
   const seatedName = playerName(name);
@@ -82,7 +78,7 @@ export default function JoinScreen() {
   return (
     <View style={[styles.screen, { paddingTop: insets.top + 36, paddingBottom: insets.bottom + 20 }]}>
       <StatusBar style="light" />
-      {invite || !canHost ? null : (
+      {invite ? null : (
         <Pressable style={[styles.home, { top: insets.top + 8 }]} onPress={() => router.dismissTo("/")} hitSlop={8}>
           <Ionicons name="home" size={20} color="#f7f7fc" />
         </Pressable>
@@ -133,10 +129,9 @@ export default function JoinScreen() {
         </Pressable>
         {error ? <Text style={styles.error}>{error}</Text> : null}
       </View>
-      <InstallCard onSteps={() => setInstallSteps(true)} />
+      <OwnTableCard />
       </>
       )}
-      <InstallSheet visible={installSteps} onClose={() => setInstallSteps(false)} />
     </View>
   );
 }

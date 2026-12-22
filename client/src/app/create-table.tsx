@@ -3,7 +3,7 @@ import { Platform, Pressable, StyleSheet, Text, TextInput, View, type TextInputI
 import Ionicons from "@expo/vector-icons/Ionicons";
 import * as AppleAuthentication from "expo-apple-authentication";
 import { Image } from "expo-image";
-import { Redirect, useRouter } from "expo-router";
+import { useRouter } from "expo-router";
 import { errorCode, errorText, openTableOf, type OpenTable } from "@/game/errors";
 import { useGameSession } from "@/game/GameSession";
 import { nameProblem, playerName } from "@/game/name";
@@ -14,17 +14,18 @@ import { useHost } from "@/game/useHost";
 import { gameList, games, type GameKind } from "@/games/registry";
 import { isRtl, t } from "@/i18n";
 import { useCanHost } from "@/pwa/install";
+import { InstallSteps } from "@/pwa/InstallSteps";
 import { ConfirmDialog } from "@/ui/ConfirmDialog";
 import { LobbyPage } from "@/ui/lobby/LobbyPage";
 import { lobby } from "@/ui/lobby/lobbyStyles";
 import { NameSheet, PlayingAs } from "@/ui/NameEditor";
 import { PasswordSignIn } from "@/ui/PasswordSignIn";
 
-/** Opening a table is for signed-in hosts, in the phone app or the installed web app; a browser tab only joins. */
+/** Opening a table is for signed-in hosts, in the phone app or the installed web app. A browser tab is asked to install first. */
 export default function CreateTableRoute() {
   const canHost = useCanHost();
   if (canHost === null) return null;
-  if (!canHost) return <Redirect href="/join" />;
+  if (!canHost) return <LobbyPage title={t("createTable")}><InstallSteps /></LobbyPage>;
   return <CreateTableScreen />;
 }
 

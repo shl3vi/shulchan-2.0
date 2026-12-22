@@ -2,7 +2,7 @@ import { useCallback, useState, useSyncExternalStore } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { StatusBar } from "expo-status-bar";
-import { Redirect, useRouter } from "expo-router";
+import { useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { isWeb } from "@/game/api";
 import { useGameSession } from "@/game/GameSession";
@@ -19,22 +19,21 @@ import { NameEditor } from "@/ui/NameEditor";
 import * as Application from "expo-application";
 import * as Updates from "expo-updates";
 
-/** A browser tab is for guests: it can join a table from a link or code. The installed web app gets the same home as the phone app. */
+/**
+ * The same home in the phone app, the installed web app and a browser tab. A tab is for guests, so it shows no
+ * account, and "Create a new table" leads to installing LOOCHKA.
+ */
 export default function HomeScreen() {
-  const canHost = useCanHost();
-  if (canHost === null) return null;
-  if (!canHost) return <Redirect href="/join" />;
-  return <AppHome />;
-}
-
-function AppHome() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const session = useGameSession();
   const keyboard = useKeyboardInset();
   const seated = session.credentials != null;
   const align = isRtl() ? "right" : "left";
-  const { host, signOut } = useHost();
+  const { host: signedIn, signOut } = useHost();
+  // On Android a browser tab can read the installed app's sign-in. It still shows a guest's home.
+  const canHost = useCanHost();
+  const host = canHost ? signedIn : null;
   const config = useRemoteConfig();
   const mode = updateMode();
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -310,6 +309,7 @@ function AppHome() {
             </View>
           )) : null}
           {settingsPage ? null : <>
+          {canHost ? <>
           <Pressable
             style={({ pressed }) => [styles.settingsRow, isRtl() && styles.settingsRowRtl, pressed && styles.buttonPressed]}
             onPress={() => openSettingsPage("/profile")}
@@ -321,6 +321,7 @@ function AppHome() {
             <Ionicons name={isRtl() ? "chevron-back" : "chevron-forward"} size={18} color="#8f91a3" />
           </Pressable>
           <View style={styles.accountDivider} />
+          </> : null}
           <Pressable
             style={({ pressed }) => [styles.settingsRow, isRtl() && styles.settingsRowRtl, pressed && styles.buttonPressed]}
             onPress={() => setSettingsPage("table")}

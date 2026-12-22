@@ -8,6 +8,7 @@ import { acceptTerms, hasAcceptedTerms } from "@/game/terms";
 import { isRtl, loadLocale, subscribeLocale, locale } from "@/i18n";
 import { CrashScreen } from "@/ui/CrashScreen";
 import { ServerDownNotice } from "@/ui/ServerDownNotice";
+import { PageSlide } from "@/ui/PageSlide";
 import { AnimatedSplash } from "@/ui/splash/AnimatedSplash";
 import { TermsGate } from "@/ui/TermsGate";
 
@@ -86,6 +87,7 @@ function AppStack() {
   return (
     <Stack
       activityEnabled={1}
+      screenLayout={Platform.OS === "web" ? ({ route, children }) => <PageSlide slides={route.name !== "index"}>{children}</PageSlide> : undefined}
       screenOptions={{
         headerShown: false,
         animation: "simple_push",
