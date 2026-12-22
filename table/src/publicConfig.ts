@@ -2,12 +2,18 @@ import { allGames, type GameKind } from "./games/index.js";
 
 export type AdsMode = "off" | "test" | "live";
 
+/**
+ * The browser's banner comes from AdSense, not AdMob, so it has its own switch.
+ * off: no banner. test: an empty box where it will be, with nothing asked of Google. live: the AdSense unit.
+ */
+export type WebAds = { mode: AdsMode; clientId: string; slotId: string };
+
 /** How one phone captures and sends its camera. A seat tile is small, so this stays low. */
 export type VideoQuality = { width: number; height: number; frameRate: number; maxKbps: number };
 
 export type PublicConfig = {
   /** off: no banner. test: Google's sample banner. live: this app's own ad units. */
-  ads: { mode: AdsMode; androidUnitId: string; iosUnitId: string; testDevices: string[] };
+  ads: { mode: AdsMode; androidUnitId: string; iosUnitId: string; testDevices: string[]; web: WebAds };
   /** Each game's own settings, plus the camera quality at its tables. */
   games: Record<GameKind, { video: VideoQuality } & Record<string, unknown>>;
   update: { minVersion: string; force: boolean; iosUrl: string; androidUrl: string };
@@ -92,6 +98,17 @@ function adsMode(ads: Record<string, unknown> | null): AdsMode {
   return "test";
 }
 
+/** Off unless the config says otherwise, and never live without both of AdSense's IDs. */
+function webAds(value: unknown): WebAds {
+  const body = object(value);
+  const client = text(body?.clientId, 40);
+  const slot = text(body?.slotId, 20);
+  const clientId = /^ca-pub-\d{16}$/.test(client) ? client : "";
+  const slotId = /^\d{6,20}$/.test(slot) ? slot : "";
+  const live = body?.mode === "live" && clientId && slotId;
+  return { mode: live ? "live" : body?.mode === "test" ? "test" : "off", clientId, slotId };
+}
+
 function testDevices(value: unknown) {
   if (!Array.isArray(value)) return [];
   return value
@@ -131,6 +148,7 @@ export function readOneConfig(value: unknown): PublicConfig {
       androidUnitId: unitId(ads?.androidUnitId),
       iosUnitId: unitId(ads?.iosUnitId),
       testDevices: testDevices(ads?.testDevices),
+      web: webAds(ads?.web),
     },
     games: Object.fromEntries(allGames().map(([kind, game]) => {
       // `games.<kind>`, or the older top-level `<kind>` section and `video.<kind>`.

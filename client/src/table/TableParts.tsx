@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Animated, Easing, Pressable, Share, StyleSheet, Text, View } from "react-native";
+import { Animated, Easing, Platform, Pressable, Share, StyleSheet, Text, View } from "react-native";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -164,9 +164,10 @@ export function HomeButton() {
 /** The ad slot and the get-the-app strip under every table. */
 export function TableFooter({ showAd }: { showAd: boolean }) {
   const insets = useSafeAreaInsets();
+  const [empty, setEmpty] = useState(false);
   return (
     <View style={{ paddingBottom: insets.bottom, backgroundColor: "#090b16" }}>
-      {showAd ? <View style={styles.ad}><AdBanner /></View> : null}
+      {showAd && !empty ? <View style={[styles.ad, styles.adGap]}><AdBanner onEmpty={() => setEmpty(true)} /></View> : null}
       <GetTheApp variant="strip" />
     </View>
   );
@@ -175,6 +176,8 @@ export function TableFooter({ showAd }: { showAd: boolean }) {
 const styles = {
   ...tableStyles,
   ...StyleSheet.create({
+    // In a browser the banner is there during a hand too, so it keeps away from the buttons above it.
+    adGap: Platform.OS === "web" ? { marginTop: 12 } : {},
     player: { alignItems: "center", gap: 8, maxWidth: 160 },
     circleWrap: { width: 92, height: 92, alignItems: "center", justifyContent: "center" },
     sparkOrbit: { position: "absolute", width: 160, height: 160, left: -34, top: -34 },

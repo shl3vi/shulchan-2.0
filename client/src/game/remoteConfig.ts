@@ -8,12 +8,15 @@ import type { GameKind } from "@/games/registry";
 
 export type AdsMode = "off" | "test" | "live";
 
+/** The browser's banner, from AdSense. test: an empty box where it will be, with nothing asked of Google. */
+export type WebAds = { mode: AdsMode; clientId: string; slotId: string };
+
 /** How this phone captures and sends its camera at a table. */
 export type VideoQuality = { width: number; height: number; frameRate: number; maxKbps: number };
 
 export type RemoteConfig = {
   /** off: no banner. test: Google's sample banner. live: this app's own ad units. */
-  ads: { mode: AdsMode; androidUnitId: string; iosUnitId: string; testDevices: string[] };
+  ads: { mode: AdsMode; androidUnitId: string; iosUnitId: string; testDevices: string[]; web: WebAds };
   /** Each game's own settings, as the server sent them, plus the camera quality at its tables. The game reads its own keys. */
   games: Partial<Record<GameKind, { video: VideoQuality } & Record<string, unknown>>>;
   update: { minVersion: string; force: boolean; iosUrl: string; androidUrl: string };
@@ -27,7 +30,7 @@ function modeOf(value: unknown): AdsMode | null {
 
 const fallback: RemoteConfig = {
   // Nothing is shown until the server answers, so a build cannot serve ads its config did not ask for.
-  ads: { mode: modeOf(process.env.EXPO_PUBLIC_ADS_MODE) ?? "off", androidUnitId: "", iosUnitId: "", testDevices: [] },
+  ads: { mode: modeOf(process.env.EXPO_PUBLIC_ADS_MODE) ?? "off", androidUnitId: "", iosUnitId: "", testDevices: [], web: { mode: "off", clientId: "", slotId: "" } },
   games: {},
   update: { minVersion: "", force: false, iosUrl: "", androidUrl: "" },
   announcement: "",
@@ -98,6 +101,16 @@ function unitId(value: unknown) {
   return /^ca-app-pub-\d+\/\d+$/.test(raw) ? raw : "";
 }
 
+function webAds(value: unknown): WebAds {
+  const body = object(value);
+  const client = text(body?.clientId, 40);
+  const slot = text(body?.slotId, 20);
+  const clientId = /^ca-pub-\d{16}$/.test(client) ? client : "";
+  const slotId = /^\d{6,20}$/.test(slot) ? slot : "";
+  const mode = modeOf(body?.mode) ?? "off";
+  return { mode: mode === "live" && !(clientId && slotId) ? "off" : mode, clientId, slotId };
+}
+
 function testDevices(value: unknown) {
   if (!Array.isArray(value)) return [];
   return value.map((item) => text(item, 64)).filter((item) => /^[A-Za-z0-9-]{8,64}$/.test(item)).slice(0, 20);
@@ -140,6 +153,7 @@ function apply(body: unknown): RemoteConfig {
       androidUnitId: unitId(ads?.androidUnitId),
       iosUnitId: unitId(ads?.iosUnitId),
       testDevices: testDevices(ads?.testDevices),
+      web: webAds(ads?.web),
     },
     games: Object.fromEntries(Object.entries(games).flatMap(([kind, raw]) => {
       const section = object(raw);

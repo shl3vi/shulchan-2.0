@@ -26,6 +26,17 @@ test("a partial config keeps the other defaults", () => {
   assert.deepEqual(config.names.words, ["zz"]);
 });
 
+test("web ads stay off unless asked for, and are live only with both AdSense IDs", () => {
+  const web = (value?: unknown) => readOneConfig({ ads: { mode: "live", web: value } }).ads.web;
+  const ids = { clientId: "ca-pub-1234567890123456", slotId: "1234567890" };
+  // The app's own switch never turns the browser's banner on.
+  assert.deepEqual(web(), { mode: "off", clientId: "", slotId: "" });
+  assert.deepEqual(web({ mode: "live", ...ids }), { mode: "live", ...ids });
+  assert.equal(web({ mode: "live", clientId: ids.clientId }).mode, "off");
+  assert.deepEqual(web({ mode: "live", ...ids, clientId: '"><script>' }), { mode: "off", clientId: "", slotId: ids.slotId });
+  assert.equal(web({ mode: "test" }).mode, "test");
+});
+
 test("broken config falls back to the built-in values", () => {
   const set = readPublicConfig("{");
   assert.equal(set.default.ads.mode, "test");
