@@ -13,8 +13,12 @@ const listeners = new Set<() => void>();
 const changed = () => listeners.forEach((listener) => listener());
 
 let installed = web && openedFromIcon();
-/** Installed from this page just now. The page itself is still a browser tab. */
-let justInstalled = false;
+/**
+ * How far an install started from this page has come: `adding` once the person said yes to the browser's question,
+ * `done` when the browser reports it finished. The page itself is still a browser tab. An iPhone reports neither.
+ */
+export type InstallProgress = "none" | "adding" | "done";
+let progress: InstallProgress = "none";
 
 function openedFromIcon() {
   return window.matchMedia(APP_WINDOW).matches || (navigator as Navigator & { standalone?: boolean }).standalone === true;
@@ -24,7 +28,7 @@ if (web) {
   window.addEventListener("loochka-install-offer", changed);
   window.addEventListener("appinstalled", () => {
     (window as InstallWindow).loochkaInstallOffer = undefined;
-    justInstalled = true;
+    progress = "done";
     changed();
   });
   // On a computer, installing turns the open tab into the app's window.
@@ -51,10 +55,10 @@ export function useCanHost(): boolean | null {
   return useSyncExternalStore<boolean | null>(subscribe, () => !web || installed, () => null);
 }
 
-export function useInstall(): { way: InstallWay; justInstalled: boolean } {
+export function useInstall(): { way: InstallWay; progress: InstallProgress } {
   const way = useSyncExternalStore(subscribe, currentWay, () => "menu" as const);
-  const done = useSyncExternalStore(subscribe, () => justInstalled, () => false);
-  return { way, justInstalled: done };
+  const current = useSyncExternalStore(subscribe, () => progress, () => "none" as const);
+  return { way, progress: current };
 }
 
 function currentWay(): InstallWay {
@@ -71,7 +75,9 @@ export async function askToInstall() {
   const offer = web ? (window as InstallWindow).loochkaInstallOffer : undefined;
   if (!offer) return false;
   await offer.prompt();
-  await offer.userChoice;
+  const { outcome } = await offer.userChoice;
+  // The browser can report "done" before this answer arrives.
+  if (outcome === "accepted" && progress === "none") progress = "adding";
   // A used offer cannot be shown again. The browser sends a new one if the person said no.
   if ((window as InstallWindow).loochkaInstallOffer === offer) (window as InstallWindow).loochkaInstallOffer = undefined;
   changed();

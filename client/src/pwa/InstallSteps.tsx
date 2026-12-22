@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Image, Pressable, StyleSheet, Text, View } from "react-native";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import * as Clipboard from "expo-clipboard";
 import { isRtl, t, type MessageKey } from "@/i18n";
@@ -7,9 +7,11 @@ import { askToInstall, useInstall } from "@/pwa/install";
 import type { InstallWay } from "@/pwa/installWay";
 import { lobby } from "@/ui/lobby/lobbyStyles";
 
-type Step = { icon: keyof typeof Ionicons.glyphMap; text: MessageKey };
+type IconName = keyof typeof Ionicons.glyphMap;
+/** `app` is a picture of LOOCHKA's own icon, so people know what to look for. */
+type Step = { icon: IconName | "app"; text: MessageKey };
 
-const OPEN_IT: Step = { icon: "log-in-outline", text: "installOpen" };
+const OPEN_IT: Step = { icon: "app", text: "installOpen" };
 const STEPS: Record<InstallWay, Step[]> = {
   // The button above does the installing.
   prompt: [OPEN_IT],
@@ -29,26 +31,31 @@ const STEPS: Record<InstallWay, Step[]> = {
 
 /**
  * What "Create a new table" shows in a browser tab: opening a table needs the installed web app, and a sign-in there.
- * Where the browser can install by itself there is a button for it; everywhere else, the steps for this device.
+ * Where the browser can install by itself there is a button for it; everywhere else, the steps for this device. After
+ * a yes to the browser's question, it shows the icon to look for.
  */
 export function InstallSteps() {
-  const { way, justInstalled } = useInstall();
+  const { way, progress } = useInstall();
   const [copied, setCopied] = useState(false);
   const align = isRtl() ? "right" : "left";
   const steps = STEPS[way];
 
+  if (progress !== "none") return <Installed adding={progress === "adding"} />;
+
   return (
     <View style={[lobby.felt, styles.card]}>
       <Text style={[styles.title, { textAlign: align }]}>{t("installPageTitle")}</Text>
-      <Text style={[styles.body, { textAlign: align }]}>{t(justInstalled ? "installDone" : "installPageBody")}</Text>
-      {!justInstalled && way === "prompt" ? (
+      <Text style={[styles.body, { textAlign: align }]}>{t("installPageBody")}</Text>
+      {way === "prompt" ? (
         <Button icon="download-outline" label={t("installButton")} onPress={() => void askToInstall().catch(() => undefined)} />
       ) : null}
-      {justInstalled ? null : steps.map((step, index) => (
+      {steps.map((step, index) => (
         <View key={step.text} style={[styles.step, isRtl() && styles.reverse]}>
-          <View style={styles.stepIcon}>
-            <Ionicons name={step.icon} size={20} color="#f3a66f" />
-          </View>
+          {step.icon === "app" ? <AppIcon size={38} /> : (
+            <View style={styles.stepIcon}>
+              <Ionicons name={step.icon} size={20} color="#f3a66f" />
+            </View>
+          )}
           <Text style={[styles.stepText, { textAlign: align }]}>{steps.length > 1 ? `${index + 1}. ${t(step.text)}` : t(step.text)}</Text>
         </View>
       ))}
@@ -63,7 +70,32 @@ export function InstallSteps() {
   );
 }
 
-function Button({ icon, label, onPress }: { icon: Step["icon"]; label: string; onPress: () => void }) {
+/** Shown from the yes on: first while the phone adds LOOCHKA, which can take a few seconds, then once it is there. */
+function Installed({ adding }: { adding: boolean }) {
+  return (
+    <View style={[lobby.felt, styles.card, styles.installed]} accessibilityLiveRegion="polite">
+      <View style={styles.homeIcon}>
+        <AppIcon size={76} />
+        <Text style={styles.homeIconName}>LOOCHKA</Text>
+      </View>
+      <Text style={[styles.title, styles.centered]}>{t(adding ? "installAddingTitle" : "installDoneTitle")}</Text>
+      <Text style={[styles.body, styles.centered]}>{t(adding ? "installAdding" : "installDone")}</Text>
+    </View>
+  );
+}
+
+function AppIcon({ size }: { size: number }) {
+  return (
+    <Image
+      source={{ uri: "/play/icons/icon-192.png" }}
+      style={[styles.appIcon, { width: size, height: size, borderRadius: size * 0.23 }]}
+      accessibilityIgnoresInvertColors
+      alt=""
+    />
+  );
+}
+
+function Button({ icon, label, onPress }: { icon: IconName; label: string; onPress: () => void }) {
   return (
     <Pressable
       style={({ pressed }) => [lobby.deal, styles.button, isRtl() && styles.reverse, pressed && lobby.pressed]}
@@ -78,6 +110,12 @@ function Button({ icon, label, onPress }: { icon: Step["icon"]; label: string; o
 
 const styles = StyleSheet.create({
   card: { gap: 14 },
+  installed: { alignItems: "center", paddingVertical: 28 },
+  centered: { textAlign: "center" },
+  homeIcon: { alignItems: "center", gap: 7 },
+  homeIconName: { color: "#f7f7fc", fontSize: 13, fontWeight: "600" },
+  // The icon is as dark as the page, so a thin edge gives it its shape.
+  appIcon: { borderWidth: 1, borderColor: "rgba(205, 210, 255, 0.28)" },
   title: { color: "#f7f7fc", fontSize: 19, lineHeight: 25, fontWeight: "900" },
   body: { color: "#c8ceff", fontSize: 15, lineHeight: 22 },
   button: { marginTop: 0, flexDirection: "row", justifyContent: "center", gap: 8 },
