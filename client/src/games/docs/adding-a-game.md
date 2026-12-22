@@ -25,6 +25,8 @@ service and the app.
 
 `table/src/games/<game>/`, implementing `GameModule`. See the README at the repository root.
 
+Give it a turn clock with `turnClock` from `table/src/turnClock.ts`, so nobody can hold a table up: say which turn is being played and how to play one for someone who ran out of time. The model hands `runningClock(state)` to the screen, which draws it with `table/TurnClock.tsx`.
+
 ## 4. The app
 
 ```

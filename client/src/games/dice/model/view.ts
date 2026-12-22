@@ -4,6 +4,8 @@ import { rulesOf, type Game as DiceGame, type Rules } from "@rules/dice";
 /** The dice game's part of the snapshot, at `state.game`. */
 export type DiceView = {
   kind: "dice";
+  /** Seconds for each turn, or 0 for no clock. */
+  turnSeconds: number;
   /** The table's rules. A server from before rule sets sends none: North American. */
   rules?: Rules;
   /** The game, or null before anyone has started one. */

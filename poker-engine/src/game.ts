@@ -30,6 +30,8 @@ export type EngineDoc = {
   lastBoard: Card[];
   leaving: number[];
   topUp: number[];
+  /** Whoever the last change took out of their seat, with the chips they went with. Absent on older hands. */
+  left?: { seat: number; stack: number }[];
 };
 
 type PokerTable = {
@@ -67,6 +69,8 @@ export type EngineView = {
   chipRange: { min: number; max: number } | null;
   lastWinners: { seat: number; amount: number }[];
   shownCards: { seat: number; cards: Card[] }[];
+  /** Whoever the last change took out of their seat, with the chips they went with. */
+  left: { seat: number; stack: number }[];
 };
 
 function emptyDoc(smallBlind: number): EngineDoc {
@@ -174,6 +178,7 @@ export function viewOf(doc: EngineDoc, table: PokerTable): EngineView {
     legalActions: legal?.actions ?? [],
     chipRange: legal?.chipRange ? { min: legal.chipRange.min, max: legal.chipRange.max } : null,
     lastWinners: doc.lastWinners,
+    left: doc.left ?? [],
   };
 }
 
@@ -187,8 +192,13 @@ function finish(doc: EngineDoc, table: PokerTable): EngineDoc {
   if (table.isHandInProgress()) return doc;
   const leaving = new Set(doc.leaving ?? []);
   const topUp = doc.topUp ?? [];
+  const left: { seat: number; stack: number }[] = [];
   const seats = table.seats().map((seat, index) => {
-    if (leaving.has(index)) return null;
+    if (leaving.has(index)) {
+      // Counted now and not when they left: someone all in can still win the hand they left.
+      left.push({ seat: index, stack: (seat?.stack ?? 0) + (topUp[index] ?? 0) });
+      return null;
+    }
     if (seat == null && !(topUp[index] > 0)) return null;
     return (seat?.stack ?? 0) + (topUp[index] ?? 0);
   });
@@ -210,6 +220,7 @@ function finish(doc: EngineDoc, table: PokerTable): EngineDoc {
     lastBoard: settledTable.settledBoard ?? [],
     leaving: [],
     topUp: Array.from({ length: MAX_SEATS }, () => 0),
+    left,
   };
 }
 
@@ -242,6 +253,8 @@ export function seatPlayer(doc: EngineDoc, seat: number, stack: number): EngineD
   if (doc.seats[seat] != null || doc.waiting.some((player) => player.seat === seat)) {
     throw new Error("Seat is taken");
   }
+  // With no chips there is nothing to seat, the same as someone who lost theirs. Chips they buy seat them.
+  if (stack === 0) return doc;
   if (doc.hand) return { ...doc, waiting: [...doc.waiting, { seat, stack }] };
   const seats = doc.seats.slice();
   seats[seat] = stack;
@@ -250,9 +263,15 @@ export function seatPlayer(doc: EngineDoc, seat: number, stack: number): EngineD
 
 export function unseat(doc: EngineDoc, seat: number): EngineDoc {
   if (seat < 0 || seat >= MAX_SEATS) throw new Error("Invalid seat");
-  const waiting = doc.waiting.some((player) => player.seat === seat);
+  const waiting = doc.waiting.find((player) => player.seat === seat);
   const seated = doc.seats[seat] != null;
-  if (!seated && !waiting) throw new Error("Seat is empty");
+  if (!seated && !waiting) {
+    // Someone with no chips has no seat here, though the table still lists them. They may have bought some mid-hand.
+    const topUp = (doc.topUp ?? []).slice();
+    const stack = topUp[seat] ?? 0;
+    if (stack > 0) topUp[seat] = 0;
+    return { ...doc, topUp, left: [{ seat, stack }] };
+  }
   if (doc.hand && seated) {
     const leaving = new Set(doc.leaving ?? []);
     leaving.add(seat);
@@ -265,6 +284,7 @@ export function unseat(doc: EngineDoc, seat: number): EngineDoc {
     seats,
     waiting: doc.waiting.filter((player) => player.seat !== seat),
     leaving: (doc.leaving ?? []).filter((index) => index !== seat),
+    left: [{ seat, stack: waiting?.stack ?? doc.seats[seat] ?? 0 }],
   };
 }
 

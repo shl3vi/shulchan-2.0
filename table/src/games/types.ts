@@ -94,6 +94,11 @@ export type GameModule<Settings extends OpenSettings = OpenSettings> = {
    * stored forward by that much, so a turn clock or a deal does not run out over time nobody could play.
    */
   shift?(table: TableRecord, ms: number): void;
+  /**
+   * Sets the game's clock to fit the table as it now stands. Called after every move, and whenever someone sits
+   * down or leaves, before the table is saved. See turnClock.ts.
+   */
+  stamp?(table: TableRecord, now: number): void;
   /** The admin resumed a paused table. */
   resume?(table: TableRecord, now: number): void;
   /** Reads the game's own part of the app config, `games.<kind>`, minus `video`. Missing or wrong values get defaults. */

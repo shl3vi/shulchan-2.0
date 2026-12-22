@@ -164,9 +164,11 @@ test("report stores the report, and only a seated player can send one", async ()
 });
 
 test("a report can carry a note, stored as plain text whatever it says", async () => {
-  const { table, admin, others: [bob] } = await tableWith(["Bob"]);
+  const { table, admin, others } = await tableWith(["Bob", "Dana"]);
+  let sent = 0;
+  // Turn about, so neither gets more than the three a day one person may file about them.
   const send = (note: unknown) => call(`/api/games/${table.gameId}/report`, {
-    body: { playerId: admin.id, secret: admin.secret, targetId: bob.id, reason: "name", note },
+    body: { playerId: admin.id, secret: admin.secret, targetId: others[sent++ % 2]!.id, reason: "name", note },
   });
   const attack = "x'); DROP TABLE reports; --";
   for (const note of [attack, "<img src=x onerror=alert(1)>", "הוא קילל\nאותי", "nul \u0000 byte", "   "]) {
@@ -239,7 +241,7 @@ test("an iPhone with the app is told that share links, and only they, open it", 
   assert.deepEqual(file.json, { applinks: { details: [{ appIDs: ["TEAM123456.com.loochka"], components: [{ "/": "/join" }] }] } });
 });
 
-test("one address gets a fixed number of requests a minute, and /health is not counted", async () => {
+test("one address gets a fixed number of requests a minute, and /health has its own, larger one", async () => {
   const ip = newIp();
   // The test server runs with RATE_LIMIT=30.
   for (let i = 0; i < 40; i++) assert.equal((await call("/health", { ip })).status, 200);
@@ -248,6 +250,9 @@ test("one address gets a fixed number of requests a minute, and /health is not c
   assert.deepEqual(statuses.slice(0, 30), Array(30).fill(200));
   assert.equal(statuses[30], 429);
   assert.equal((await call("/api/config")).status, 200, "another address is not affected");
+  const rest = await Promise.all(Array.from({ length: 81 }, () => call("/health", { ip })));
+  assert.equal(rest.filter((response) => response.status === 200).length, 80, "120 a minute");
+  assert.equal((await call("/health")).status, 200);
 });
 
 test("CORS allows no origin that is not configured", async () => {

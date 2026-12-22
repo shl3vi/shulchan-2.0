@@ -2,6 +2,7 @@ import type { TableStatus } from "../../view.js";
 import { defineGame, type GameModule } from "../types.js";
 import { tilesDebug } from "./debug.js";
 import { leaveTiles, tilesEngineAnswers } from "./engine.js";
+import { tilesClock } from "./clock.js";
 import { tilesMoves } from "./moves.js";
 import { openBody, type TilesSettings } from "./schema.js";
 import { chooseSeat, SEATS } from "./seats.js";
@@ -37,10 +38,12 @@ export const tiles: GameModule<TilesSettings> = defineGame<TilesSettings>({
     const status: TableStatus = {
       phase: !state.play ? "waiting" : state.play.phase === "over" ? "over" : "playing",
       toAct: actor ? [actor] : [],
+      ...tilesClock.status(table),
     };
-    return { status, game: { kind: "tiles" as const, play: tilesFor(state.play, viewerId), log: state.log } };
+    return { status, game: { kind: "tiles" as const, play: tilesFor(state.play, viewerId), log: state.log, turnSeconds: tilesClock.seconds(table) } };
   },
   moves: tilesMoves,
+  ...tilesClock.hooks,
   engineCode: tilesEngineCode,
   health: tilesEngineAnswers,
   debug: tilesDebug,

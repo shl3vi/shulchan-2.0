@@ -2,6 +2,7 @@ import { REFUSAL, TableRefused } from "../../errors.js";
 import { assertPlaying, noteActivity } from "../../idle.js";
 import type { TableRecord } from "../../store.js";
 import type { GameMove } from "../types.js";
+import { tilesClock } from "./clock.js";
 import { openingTiles, playTiles } from "./engine.js";
 import { moveInputs, type TilesAction } from "./schema.js";
 import { MAX_PLAYERS, MIN_PLAYERS } from "./seats.js";
@@ -32,6 +33,7 @@ const start: GameMove<object, MoveMark> = {
     const previous = state.play;
     const next = await openingTiles(lineup);
     state.play = next;
+    delete state.turn;
     noteActivity(table, Date.now());
     return { previous, next, started: true };
   },
@@ -70,4 +72,5 @@ export const tilesMoves: Record<string, GameMove> = {
   start,
   play: play("play"),
   draw: play("draw"),
+  turnTime: tilesClock.turnTime,
 };

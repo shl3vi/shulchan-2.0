@@ -46,6 +46,8 @@ export const REFUSAL = {
   wrongPassword: "wrong-password",
   passwordAttempts: "password-attempts",
   tableFull: "table-full",
+  /** They left mid-hand, and that hand is still being played. */
+  handOpen: "hand-open",
   /** The device or account was banned by an admin, after a report. */
   banned: "banned",
   /** Reading a table needs a seat or the password. */

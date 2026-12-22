@@ -8,6 +8,7 @@ import { useTableAdAllowed } from "@/ads/placement";
 import { SeatSafety } from "@/game/SeatSafety";
 import { TableHold } from "@/game/TableHold";
 import { playSfx } from "@/game/sfx";
+import type { RunningClock } from "@/game/turnTime";
 import type { Credentials, PublicPlayer } from "@/game/types";
 import { diceCount, isAllSame, ROLLS_PER_TURN, totalOf, upperBonus, type Category, type DicePlayer, type DiceRules } from "@/games/dice/model/card";
 import { DICE_ERRORS } from "@/games/dice/model/errors";
@@ -18,7 +19,7 @@ import { Scorecard } from "@/games/dice/screens/Scorecard";
 import { t, type MessageKey } from "@/i18n";
 import { SeatVideo } from "@/media/SeatVideo";
 import { useTableVideo } from "@/media/useTableVideo";
-import { CameraButton, RoomLight, TableMenu, TalkButton } from "@/table/TableControls";
+import { CameraButton, RoomLight, TableMenu, TalkButton, turnTimeItem } from "@/table/TableControls";
 import { CopyField, ErrorBanner, HomeButton, shareTable, TableFooter, tableError, VideoNotice } from "@/table/TableParts";
 import { SeatStrip, uprightStripSize, type StripSeat } from "@/table/SeatStrip";
 import { tableStyles } from "@/table/tableStyles";
@@ -47,6 +48,7 @@ function diceSeats({
   closing,
   started,
   currentId,
+  clock,
   viewedId,
   winners,
   rules,
@@ -60,6 +62,7 @@ function diceSeats({
   closing: ReadonlySet<string>;
   started: boolean;
   currentId?: string;
+  clock: RunningClock | null;
   viewedId?: string;
   winners: string[];
   rules: DiceRules;
@@ -77,6 +80,7 @@ function diceSeats({
       video: track ? <SeatVideo track={track} closing={closing.has(player.id)} /> : undefined,
       badge: started ? String(totalOf(player, rules)) : undefined,
       active: currentId === player.id,
+      clock: currentId === player.id ? clock : null,
       chosen: viewedId === player.id,
       winner: winners.includes(player.id),
       gone: player.left === true || (started && !seat),
@@ -217,6 +221,7 @@ export function DiceScreen({ credentials }: { credentials: Credentials }) {
     closing: video.closing,
     started: game != null,
     currentId: current?.id,
+    clock: m.clock,
     viewedId: game ? viewed?.id : undefined,
     winners: over ? game!.winners : [],
     rules,
@@ -510,6 +515,7 @@ export function DiceScreen({ credentials }: { credentials: Credentials }) {
               ...(isAdmin
                 ? [
                     { label: paused ? t("resumeTable") : t("pauseTable"), icon: "pause" as const, onPress: () => onPause(!paused) },
+                    ...(paused ? [] : [turnTimeItem(m.turnSeconds, (seconds) => m.dispatch({ type: "turnTime", seconds }))]),
                     ...(game ? [{ label: t("restartGame"), icon: "restart" as const, onPress: restart }] : []),
                   ]
                 : []),

@@ -2,6 +2,7 @@ import type { TableStatus } from "../../view.js";
 import { defineGame, type GameModule } from "../types.js";
 import { diceDebugs } from "./debug.js";
 import { diceEngineAnswers, leaveDice } from "./engine.js";
+import { diceClock } from "./clock.js";
 import { diceMoves } from "./moves.js";
 import { readDiceSettings, type DiceSettings } from "./schema.js";
 import { chooseSeat, SEATS } from "./seats.js";
@@ -35,10 +36,12 @@ export const dice: GameModule<DiceSettings> = defineGame<DiceSettings>({
     const status: TableStatus = {
       phase: !state.play ? "waiting" : state.play.phase === "over" ? "over" : "playing",
       toAct: actor ? [actor] : [],
+      ...diceClock.status(table),
     };
-    return { status, game: { kind: "dice" as const, rules: diceRules(state), play: state.play, log: state.log } };
+    return { status, game: { kind: "dice" as const, rules: diceRules(state), play: state.play, log: state.log, turnSeconds: diceClock.seconds(table) } };
   },
   moves: diceMoves,
+  ...diceClock.hooks,
   engineCode: diceEngineCode,
   health: diceEngineAnswers,
   debug: diceDebugs,

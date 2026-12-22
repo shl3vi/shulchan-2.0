@@ -12,6 +12,7 @@ import { pool } from "./db.js";
 import { engineToken } from "./engines.js";
 import { allGames } from "./games/index.js";
 import { allowedOrigins, cors, rateLimit } from "./http.js";
+import { healthLimit, sharedCheck } from "./health.js";
 import { router } from "./routes.js";
 import { moderationRouter } from "./moderation.js";
 import { attachCluster } from "./cluster.js";
@@ -140,12 +141,14 @@ async function enginesReady() {
   return Object.fromEntries(entries) as Record<string, boolean>;
 }
 
-app.get("/health", async (_req, res) => {
-  const [redisOk, postgresOk, engines] = await Promise.all([
-    answers(() => redis.ping()),
-    answers(() => pool.query("SELECT 1")),
-    enginesReady(),
-  ]);
+const checkHealth = sharedCheck(() => Promise.all([
+  answers(() => redis.ping()),
+  answers(() => pool.query("SELECT 1")),
+  enginesReady(),
+]));
+
+app.get("/health", healthLimit(), async (_req, res) => {
+  const [redisOk, postgresOk, engines] = await checkHealth();
   // One game's engine being down does not take the tables of the other games down with it.
   const ok = redisOk && postgresOk;
   res.status(ok ? 200 : 503).json({ ok, redis: redisOk, postgres: postgresOk, ...engines });

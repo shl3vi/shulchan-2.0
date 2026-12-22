@@ -7,7 +7,7 @@ import { reportCaught, reportError } from "./events/report.js";
 import { gameFor, gameOf, kindOf } from "./games/index.js";
 import { assignAdmin, releaseSeat, sameSecret, seatedCount, tablePassword } from "./players.js";
 import { isDebugTable } from "./debug.js";
-import { allowSocketEvent } from "./http.js";
+import { allowSeatConnect, allowSocketEvent, noteStrangerConnect, SEAT_CONNECTIONS, tooManyStrangers } from "./http.js";
 import { endRoom, mediaRoom } from "./livekit.js";
 import { setPaused } from "./idle.js";
 import { pauseBody, playerBody, readSchema } from "./schema.js";
@@ -46,6 +46,12 @@ async function broadcast(io: Server, tableId: string) {
   }
 }
 
+/** The caller's address, as the proxy in front of this service saw it: the same one `req.ip` gives a request. */
+function addressOf(socket: Socket) {
+  const forwarded = String(socket.handshake.headers["x-forwarded-for"] ?? "").split(",").at(-1)?.trim();
+  return forwarded || socket.handshake.address;
+}
+
 export function attachSockets(io: Server) {
   const nsp = io.of("/table");
 
@@ -57,6 +63,12 @@ export function attachSockets(io: Server) {
     const tableId = String(socket.handshake.auth.gameId ?? "");
     const playerId = String(socket.handshake.auth.playerId ?? "");
     const playerSecret = String(socket.handshake.auth.playerSecret ?? "");
+    const ip = addressOf(socket);
+    if (await tooManyStrangers(ip).catch(() => false)) {
+      socket.emit("error", { message: "Too many requests", code: REFUSAL.tooMany });
+      socket.disconnect(true);
+      return;
+    }
     const table = await readTable(tableId);
     const player = table?.players.find((seat) => sameSecret(playerId, seat.id) && sameSecret(playerSecret, seat.secret));
     if (!table || !player) {
@@ -67,6 +79,12 @@ export function attachSockets(io: Server) {
       });
       socket.emit("error", { message: "Invalid connection", code: REFUSAL.notSeated });
       socket.disconnect(true);
+      await noteStrangerConnect(ip).catch(() => undefined);
+      return;
+    }
+    if (!(await allowSeatConnect(player.id).catch(() => true))) {
+      socket.emit("error", { message: "Too many requests", code: REFUSAL.tooMany });
+      socket.disconnect(true);
       return;
     }
     const connected = player;
@@ -74,6 +92,11 @@ export function attachSockets(io: Server) {
     const game = gameFor(kind);
 
     socket.join(tableId);
+    // The newest connections stay: a phone that comes back must get in while its old connection is still dying.
+    const seatRoom = `seat:${player.id}`;
+    socket.join(seatRoom);
+    const open = [...(nsp.adapter.rooms.get(seatRoom) ?? [])];
+    for (const id of open.slice(0, Math.max(0, open.length - SEAT_CONNECTIONS))) nsp.sockets.get(id)?.disconnect(true);
     socket.emit("state", await personal(table, playerId));
 
     async function change<T>(fallback: string, route: string, run: (current: TableRecord, seat: SeatPlayer) => Promise<T>) {
@@ -221,11 +244,13 @@ export function attachSockets(io: Server) {
       if (problem) return refuse(route, problem.message, problem.code ?? REFUSAL.invalid);
       void change(move.failure, route, async (current, seat) => {
         if (kindOf(current) !== kind) throw new TableRefused("forbidden", `This table is not ${kind}`, REFUSAL.invalid);
-        return move.run({
+        const result = await move.run({
           table: current,
           seat,
           requireAdmin: () => requireAdmin(current),
         }, parsed.data);
+        if (result !== TABLE_UNCHANGED) game.stamp?.(current, Date.now());
+        return result;
       }).then(async (result) => {
         await move.after?.({ tableId, resync }, result);
       }).catch((error) => {

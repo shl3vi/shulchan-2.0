@@ -29,8 +29,11 @@ export const poker: GameModule<PokerSettings> = defineGame<PokerSettings>({
   chooseSeat,
   async seat(table, player) {
     const state = pokerOf(table);
-    await seatPoker(table, player.seat, state.buyIn);
-    state.bought[player.id] = state.buyIn;
+    // Someone who was here before gets back what they left with. With none left, they buy more if the table lets them.
+    const before = player.personKey ? state.away?.[player.personKey] : undefined;
+    await seatPoker(table, player.seat, before?.stack ?? state.buyIn);
+    state.bought[player.id] = before?.bought ?? state.buyIn;
+    if (before) delete state.away![player.personKey!];
   },
   async unseat(table, player) {
     await unseatPoker(table, player.seat);

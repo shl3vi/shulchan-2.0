@@ -40,11 +40,36 @@ export function rateLimit(req: Request, res: Response, next: NextFunction) {
   }).catch(next);
 }
 
+/** Counts one more of `name` this minute, and returns how many that makes. */
+async function countThisMinute(name: string) {
+  const key = `${name}:${Math.floor(Date.now() / 60000)}`;
+  const count = await redis.incr(key);
+  if (count === 1) await redis.expire(key, 60);
+  return count;
+}
+
 export async function allowSocketEvent(playerId: string) {
   const value = Number(process.env.SOCKET_EVENT_LIMIT ?? 60);
   const limit = Number.isInteger(value) && value > 0 ? value : 60;
-  const key = `sock:${playerId}:${Math.floor(Date.now() / 60000)}`;
-  const count = await redis.incr(key);
-  if (count === 1) await redis.expire(key, 60);
-  return count <= limit;
+  return (await countThisMinute(`sock:${playerId}`)) <= limit;
+}
+
+/** Live connections one seat keeps in this process. A phone has one, or two while an old one is dying. */
+export const SEAT_CONNECTIONS = 5;
+/** New connections one seat may open a minute. */
+export const SEAT_CONNECTS_A_MINUTE = 30;
+/** Connections without a seat that one address may try a minute, before the next are turned away unread. */
+export const STRANGER_CONNECTS_A_MINUTE = 60;
+
+export async function allowSeatConnect(playerId: string) {
+  return (await countThisMinute(`sockopen:${playerId}`)) <= SEAT_CONNECTS_A_MINUTE;
+}
+
+/** Only connections that had no seat are counted, so players who share an address do not use this up. */
+export async function noteStrangerConnect(ip: string) {
+  await countThisMinute(`sockbad:${ip}`);
+}
+
+export async function tooManyStrangers(ip: string) {
+  return Number(await redis.get(`sockbad:${ip}:${Math.floor(Date.now() / 60000)}`) ?? 0) >= STRANGER_CONNECTS_A_MINUTE;
 }

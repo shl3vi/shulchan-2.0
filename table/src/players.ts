@@ -47,5 +47,6 @@ export async function releaseSeat(table: TableRecord, playerId: string): Promise
     }
   }
   await game.dropDeparted(table);
+  game.stamp?.(table, Date.now());
   return ended;
 }

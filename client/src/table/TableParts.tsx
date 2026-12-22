@@ -8,6 +8,8 @@ import { API_URL } from "@/game/api";
 import { t, type MessageKey } from "@/i18n";
 import { LOOP_NATIVE_DRIVER } from "@/table/loopDriver";
 import { tableStyles } from "@/table/tableStyles";
+import { TurnClock } from "@/table/TurnClock";
+import type { RunningClock } from "@/game/turnTime";
 import { codeText } from "@/game/errors";
 
 function WinnerSparkles() {
@@ -47,6 +49,7 @@ export function PlayerCircle({
   nameAbove,
   celebrate,
   attention,
+  clock,
   small,
 }: {
   name: string;
@@ -54,6 +57,8 @@ export function PlayerCircle({
   nameAbove?: boolean;
   celebrate?: boolean;
   attention?: "roll" | "play" | null;
+  /** The time this player has left, while it is their turn. */
+  clock?: RunningClock | null;
   /** For a window too short for the full circle. */
   small?: boolean;
 }) {
@@ -75,6 +80,7 @@ export function PlayerCircle({
       <View style={[styles.circleWrap, small && styles.circleWrapSmall]}>
         {celebrate ? <WinnerSparkles /> : null}
         {circle}
+        {clock ? <TurnClock clock={clock} style={styles.clock} /> : null}
       </View>
       {nameAbove ? null : label}
     </View>
@@ -197,6 +203,7 @@ const styles = {
       justifyContent: "center",
     },
     initial: { color: "#fafaf9", fontSize: 40, fontWeight: "800" },
+    clock: { top: 0, right: 0 },
     circleWrapSmall: { width: 52, height: 52 },
     circleSmall: { width: 52, height: 52, borderRadius: 26 },
     initialSmall: { fontSize: 24 },

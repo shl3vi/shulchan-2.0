@@ -1,12 +1,15 @@
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { checkDraft } from "@rules/tiles";
 import { useGameSession } from "@/game/GameSession";
+import { runningClock } from "@/game/turnTime";
 import { arrangeDraft } from "./rack";
 import { tilesView, type TilesPlayerView, type TilesPlayView } from "./view";
 
 /** Everything a player can do at a tiles table. Only `start`, `play` and `draw` reach the engine. */
 export type TilesIntent =
   | { type: "start" }
+  /** The admin sets how long each turn may take. 0 is no clock. */
+  | { type: "turnTime"; seconds: number }
   /** Pick up a tile, or put it down again. */
   | { type: "select"; tile: string }
   /** Put every picked-up tile down. */
@@ -124,6 +127,9 @@ export function useTiles(onChange?: (change: TilesChange) => void) {
         if (!canArrange) return { done: false };
         setSelected((value) => (value.includes(intent.tile) ? value.filter((entry) => entry !== intent.tile) : [...value, intent.tile]));
         return { done: true };
+      case "turnTime":
+        send("turnTime", { seconds: intent.seconds });
+        return { done: true };
       case "clear":
         setSelected([]);
         return { done: true };
@@ -208,6 +214,10 @@ export function useTiles(onChange?: (change: TilesChange) => void) {
     lineup,
     ranking: over && play ? [...play.players].sort((a, b) => (play.points[b.id] ?? 0) - (play.points[a.id] ?? 0)) : [],
     dispatch,
+    /** The time left in this turn, or null when nobody is on the clock. */
+    clock: runningClock(state),
+    /** Seconds for each turn, or 0 for no clock. The admin sets it. */
+    turnSeconds: view?.turnSeconds ?? 0,
     /** The table around the game: seats, pause, idle closing, errors, leaving. */
     table: {
       players,

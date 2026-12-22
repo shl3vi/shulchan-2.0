@@ -4,6 +4,8 @@ import type { Color } from "@rules/backgammon";
 /** Backgammon's part of the snapshot, at `state.game`. */
 export type BackgammonView = {
   kind: "backgammon";
+  /** Seconds for each turn, or 0 for no clock. */
+  turnSeconds: number;
   /** The engine's game. The model reads it as a `Game`. */
   board: unknown;
   log: { whiteName: string; blackName: string; winner: Color; points: number }[];

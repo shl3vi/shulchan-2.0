@@ -25,6 +25,8 @@ export type TilesPlayView = {
 /** The tile game's part of the snapshot, at `state.game`. */
 export type TilesView = {
   kind: "tiles";
+  /** Seconds for each turn, or 0 for no clock. */
+  turnSeconds: number;
   play: TilesPlayView | null;
   log: { scores: { name: string; points: number }[]; winners: string[] }[];
 };

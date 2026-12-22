@@ -2,6 +2,7 @@ import type { TableStatus } from "../../view.js";
 import { defineGame, type GameModule } from "../types.js";
 import { backgammonDebug } from "./debug.js";
 import { backgammonEngineAnswers, openingBackgammon } from "./engine.js";
+import { backgammonClock } from "./clock.js";
 import { backgammonMoves } from "./moves.js";
 import { openBody, type BackgammonSettings } from "./schema.js";
 import { chooseSeat, SEATS } from "./seats.js";
@@ -36,6 +37,7 @@ export const backgammon: GameModule<BackgammonSettings> = defineGame<BackgammonS
     const status: TableStatus = {
       phase: over ? "over" : bothSeated ? "playing" : "waiting",
       toAct: actor ? [actor] : [],
+      ...backgammonClock.status(table),
     };
     return {
       status,
@@ -43,12 +45,15 @@ export const backgammon: GameModule<BackgammonSettings> = defineGame<BackgammonS
         kind: "backgammon" as const,
         board: state.board,
         log: state.log,
+        /** Seconds for each turn, or 0 for no clock. */
+        turnSeconds: backgammonClock.seconds(table),
         /** Which player holds each colour. A player keeps their colour when the other leaves. */
         colors: { white: colors.white ?? null, black: colors.black ?? null },
       },
     };
   },
   moves: backgammonMoves,
+  ...backgammonClock.hooks,
   engineCode: backgammonEngineCode,
   health: backgammonEngineAnswers,
   debug: backgammonDebug,

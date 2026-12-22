@@ -23,6 +23,8 @@ export type EngineView = {
   chipRange: { min: number; max: number } | null;
   lastWinners: { seat: number; amount: number }[];
   shownCards: { seat: number; cards: Card[] }[];
+  /** Whoever the last change took out of their seat, with the chips they went with. Missing from older views. */
+  left?: { seat: number; stack: number }[];
 };
 
 export function pokerEngineAnswers() {

@@ -1,4 +1,5 @@
 import type { TableRecord } from "../../store.js";
+import type { Clocked } from "../../turnClock.js";
 import type { DiceRules } from "./schema.js";
 
 /** The engine's game, as far as the table needs to read it. */
@@ -21,7 +22,7 @@ export type DiceWin = {
 };
 
 /** The dice game's part of the table record, at `table.game`. */
-export type DiceState = {
+export type DiceState = Clocked & {
   kind: "dice";
   /** The rules every game at this table plays, chosen when it opened. Absent on older tables: North American. */
   rules?: DiceRules;

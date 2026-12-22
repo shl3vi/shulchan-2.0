@@ -8,6 +8,7 @@ import { useTableAdAllowed } from "@/ads/placement";
 import { SeatSafety } from "@/game/SeatSafety";
 import { TableHold } from "@/game/TableHold";
 import { playSfx } from "@/game/sfx";
+import type { RunningClock } from "@/game/turnTime";
 import type { Credentials, PublicPlayer } from "@/game/types";
 import { TILES_ERRORS } from "@/games/tiles/model/errors";
 import { FIRST_MELD, readSet, sortRack } from "@/games/tiles/model/rack";
@@ -16,7 +17,7 @@ import { Tile } from "@/games/tiles/screens/Tile";
 import { t } from "@/i18n";
 import { SeatVideo } from "@/media/SeatVideo";
 import { useTableVideo } from "@/media/useTableVideo";
-import { CameraButton, RoomLight, TableMenu, TalkButton } from "@/table/TableControls";
+import { CameraButton, RoomLight, TableMenu, TalkButton, turnTimeItem } from "@/table/TableControls";
 import { CopyField, ErrorBanner, HomeButton, shareTable, TableFooter, tableError, VideoNotice } from "@/table/TableParts";
 import { SeatStrip, stripSize, type StripSeat } from "@/table/SeatStrip";
 import { tableStyles } from "@/table/tableStyles";
@@ -41,6 +42,7 @@ function tilesSeats({
   closing,
   started,
   currentId,
+  clock,
   winners,
   onSeat,
 }: {
@@ -51,6 +53,7 @@ function tilesSeats({
   closing: ReadonlySet<string>;
   started: boolean;
   currentId?: string;
+  clock: RunningClock | null;
   winners: string[];
   onSeat: (player: PublicPlayer) => void;
 }): StripSeat[] {
@@ -65,6 +68,7 @@ function tilesSeats({
       video: track ? <SeatVideo track={track} closing={closing.has(player.id)} /> : undefined,
       badge: started ? String(player.count) : undefined,
       active: currentId === player.id,
+      clock: currentId === player.id ? clock : null,
       winner: winners.includes(player.id),
       gone: player.left || (started && !seat),
       onPress: openSeat,
@@ -240,6 +244,7 @@ export function TilesScreen({ credentials }: { credentials: Credentials }) {
                 closing: video.closing,
                 started: play != null,
                 currentId: current?.id,
+                clock: m.clock,
                 winners: over && play ? play.winners : [],
                 onSeat: setSeatSheet,
               })}
@@ -422,6 +427,7 @@ export function TilesScreen({ credentials }: { credentials: Credentials }) {
               ...(isAdmin
                 ? [
                     { label: paused ? t("resumeTable") : t("pauseTable"), icon: "pause" as const, onPress: () => onPause(!paused) },
+                    ...(paused ? [] : [turnTimeItem(m.turnSeconds, (seconds) => m.dispatch({ type: "turnTime", seconds }))]),
                     ...(play ? [{ label: t("restartGame"), icon: "restart" as const, onPress: () => (over ? m.dispatch({ type: "start" }) : setConfirmRestart(true)) }] : []),
                   ]
                 : []),

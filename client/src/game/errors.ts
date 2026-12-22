@@ -48,6 +48,7 @@ const SHARED: Record<string, MessageKey> = {
   "wrong-password": "errWrongPassword",
   "password-attempts": "errPasswordAttempts",
   "table-full": "errTableFull",
+  "hand-open": "errHandOpen",
   banned: "errBanned",
   "seat-needed": "couldNotJoin",
   "video-off": "errVideoOff",

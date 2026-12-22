@@ -1,4 +1,5 @@
 import type { TableRecord } from "../../store.js";
+import type { Clocked } from "../../turnClock.js";
 
 /** The engine's game, as far as the table needs to read it. Racks and the pool are secret. */
 export type TilesPlay = {
@@ -16,7 +17,7 @@ export type TilesPlay = {
 export type TilesWin = { scores: { name: string; points: number }[]; winners: string[] };
 
 /** The tile game's part of the table record, at `table.game`. */
-export type TilesState = {
+export type TilesState = Clocked & {
   kind: "tiles";
   /** The engine's game, or null before the first game is started. */
   play: TilesPlay | null;

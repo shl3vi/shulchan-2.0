@@ -104,8 +104,8 @@ export function snapshot(table: { gameId: string }, seat: Seat) {
 /** A phone's socket at the table. Resolves once the first state arrives. */
 export type Phone = { socket: Socket; state: any; next: (event?: string, match?: (body: any) => boolean) => Promise<any> };
 
-export function rawSocket(auth: Record<string, string>) {
-  const socket = connect(`${API}/table`, { transports: ["websocket"], auth, reconnection: false, forceNew: true });
+export function rawSocket(auth: Record<string, string>, ip = newIp()) {
+  const socket = connect(`${API}/table`, { transports: ["websocket"], auth, reconnection: false, forceNew: true, extraHeaders: { "x-forwarded-for": ip } });
   sockets.push(socket);
   return socket;
 }

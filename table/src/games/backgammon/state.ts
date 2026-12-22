@@ -1,4 +1,5 @@
 import type { TableRecord } from "../../store.js";
+import type { Clocked } from "../../turnClock.js";
 
 export type Color = "white" | "black";
 
@@ -13,7 +14,7 @@ export type BackgammonWin = {
 export type Colors = { white?: string; black?: string };
 
 /** Backgammon's part of the table record, at `table.game`. */
-export type BackgammonState = {
+export type BackgammonState = Clocked & {
   kind: "backgammon";
   /** The engine's game, as it returned it. */
   board: unknown;

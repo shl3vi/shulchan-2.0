@@ -16,7 +16,7 @@ import { checkerPlace } from "@/games/backgammon/screens/diceSound";
 import { t } from "@/i18n";
 import { SeatVideo } from "@/media/SeatVideo";
 import { useTableVideo } from "@/media/useTableVideo";
-import { CameraButton, RoomLight, TableMenu, TalkButton } from "@/table/TableControls";
+import { CameraButton, RoomLight, TableMenu, TalkButton, turnTimeItem } from "@/table/TableControls";
 import { CopyField, ErrorBanner, HomeButton, PlayerCircle, shareTable, TableFooter, tableError, VideoNotice } from "@/table/TableParts";
 import { tableStyles } from "@/table/tableStyles";
 import { useBlockedVideo } from "@/table/useBlockedVideo";
@@ -148,6 +148,7 @@ export function BackgammonScreen({ credentials }: { credentials: Credentials }) 
                 video={topVideo}
                 celebrate={won && game.winner !== myColor}
                 attention={seatAttention(actor, myColor, false)}
+                clock={actor != null && actor !== myColor ? m.clock : null}
                 small={tiny}
               />
             </Pressable>
@@ -186,6 +187,7 @@ export function BackgammonScreen({ credentials }: { credentials: Credentials }) 
               nameAbove
               celebrate={won && game.winner === myColor}
               attention={seatAttention(actor, myColor, true)}
+              clock={actor != null && actor === myColor ? m.clock : null}
               small={tiny}
             />
           </View>
@@ -201,6 +203,7 @@ export function BackgammonScreen({ credentials }: { credentials: Credentials }) 
               ...(isAdmin
                 ? [
                     { label: paused ? t("resumeTable") : t("pauseTable"), icon: "pause" as const, onPress: () => onPause(!paused) },
+                    ...(paused ? [] : [turnTimeItem(m.turnSeconds, (seconds) => m.dispatch({ type: "turnTime", seconds }))]),
                     { label: t("restartGame"), icon: "restart" as const, onPress: restartGame },
                   ]
                 : []),

@@ -27,7 +27,7 @@ Each game lives in two folders, one on each side, and nothing shared names a gam
 - One line in each list of games: `table/src/games/index.ts` and `client/src/games/registry.ts`.
 - Its engine service, `<kind>-engine/`, started from `scripts/dev.mjs` and deployed as its own Railway service.
 
-The snapshot every phone gets is the shared part (players, you, pause, idle), a shared `status` (phase, whose move, turn deadline), and the game's own part under `game`. Every game move is one `move` socket event, `{ type, ...input }`. A refused move comes back as `error` with a `code` the app translates. The stored table is `{ v: 2, ...shared, game: { kind, ... } }`.
+The snapshot every phone gets is the shared part (players, you, pause, idle), a shared `status` (phase, whose move, turn deadline), and the game's own part under `game`. Every game move is one `move` socket event, `{ type, ...input }`. A refused move comes back as `error` with a `code` the app translates. Every game has a turn clock. When it runs out the server plays the turn: poker folds or checks, Yatzy scores the dice, Rummy draws a tile, and backgammon plays the first legal moves. Backgammon, Yatzy and Rummy share `table/src/turnClock.ts`; their admin can change the time or turn it off. The stored table is `{ v: 2, ...shared, game: { kind, ... } }`.
 
 To remove a game, delete its two folders and its engine, and its line in each list and in `scripts/dev.mjs`. Typecheck and tests then pass with nothing else changed. A test on each side (`games/boundaries.test.ts`) fails if shared code imports a game folder or one game imports another.
 

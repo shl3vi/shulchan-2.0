@@ -25,7 +25,14 @@ export type PokerState = {
   autoDealAt?: number;
   /** Chips each player has bought in all, by player id. */
   bought: Record<string, number>;
+  /** What people who left went with, by device, so coming back is not a way to a new stack. Last to leave is last. */
+  away?: Record<string, Away>;
 };
+
+export type Away = { stack: number; bought: number };
+
+/** How many people who left a table are remembered. */
+export const AWAY_MAX = 200;
 
 /** How long the winners stay on screen before an automatic deal. */
 export const AUTO_DEAL_DELAY_MS = 5_000;

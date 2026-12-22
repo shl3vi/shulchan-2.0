@@ -1,11 +1,12 @@
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { actor as actorOf, legalMoves, newGame, previewMove, type Action, type Color, type Game, type Move } from "@rules/backgammon";
 import { useGameSession } from "@/game/GameSession";
+import { runningClock } from "@/game/turnTime";
 import { seenMove, type SeenMove } from "./board";
 import { backgammonView } from "./view";
 
 /** Everything a player can ask for at a backgammon table. The engine checks each one. */
-export type BackgammonIntent = Action | { type: "restart" };
+export type BackgammonIntent = Action | { type: "restart" } | { type: "turnTime"; seconds: number };
 
 /**
  * What changed when the model took a new board, so a renderer can play sounds and animations.
@@ -149,6 +150,10 @@ export function useBackgammon(onChange?: (change: BoardChange) => void) {
     wins: view?.log ?? [],
     you: { id: youId, name: you?.name ?? "", isAdmin: state?.you?.isAdmin === true },
     other: other ? { id: other.id, name: other.name, blocked: other.blocked === true } : null,
+    /** The time left in this turn, or null when nobody is on the clock. */
+    clock: runningClock(state),
+    /** Seconds for each turn, or 0 for no clock. The admin sets it. */
+    turnSeconds: view?.turnSeconds ?? 0,
     /** The table around the game: pause, idle closing, errors, leaving. */
     table: {
       players: state?.players,

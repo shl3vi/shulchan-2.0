@@ -2,6 +2,7 @@ import { useRef, useState, type ComponentRef } from "react";
 import { Modal, Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { nextTurnTime } from "@/game/turnTime";
 import { t } from "@/i18n";
 import { ConfirmDialog } from "@/ui/ConfirmDialog";
 
@@ -90,7 +91,7 @@ export function TalkButton({ on, left, onTalk }: { on: boolean; left?: boolean; 
   );
 }
 
-type MenuIcon = "info" | "invite" | "rules" | "leave" | "stats" | "admin" | "buy" | "restart" | "pause";
+type MenuIcon = "info" | "invite" | "rules" | "leave" | "stats" | "admin" | "buy" | "restart" | "pause" | "clock";
 
 function MenuGlyph({ kind }: { kind?: MenuIcon }) {
   if (kind === "info") return <Ionicons name="information-circle-outline" size={18} color="#c8ceff" />;
@@ -101,10 +102,22 @@ function MenuGlyph({ kind }: { kind?: MenuIcon }) {
   if (kind === "buy") return <Ionicons name="add-circle-outline" size={18} color="#c8ceff" />;
   if (kind === "restart") return <Ionicons name="refresh" size={18} color="#c8ceff" />;
   if (kind === "pause") return <Ionicons name="pause-circle-outline" size={18} color="#c8ceff" />;
+  if (kind === "clock") return <Ionicons name="time-outline" size={18} color="#c8ceff" />;
   return <Ionicons name="stats-chart" size={18} color="#c8ceff" />;
 }
 
-type MenuItem = { label: string; onPress: () => void; danger?: boolean; icon?: MenuIcon };
+type MenuItem = { label: string; onPress: () => void; danger?: boolean; icon?: MenuIcon; value?: string; hint?: string };
+
+/** The admin's turn time. Each tap goes to the next length. */
+export function turnTimeItem(seconds: number, onChange: (seconds: number) => void): MenuItem {
+  return {
+    label: t("turnTime"),
+    value: seconds > 0 ? t("turnTimeValue", { seconds }) : t("autoDealOff"),
+    hint: t("turnTimeHint"),
+    icon: "clock",
+    onPress: () => onChange(nextTurnTime(seconds)),
+  };
+}
 
 /** Every game's menu. Leaving gives up the seat, so it asks first, the same way the home screen does. */
 export function TableMenu({ items }: { items: MenuItem[] }) {
@@ -134,7 +147,13 @@ export function TableMenu({ items }: { items: MenuItem[] }) {
               <Pressable
                 key={item.label}
                 style={menu.item}
+                accessibilityHint={item.hint}
                 onPress={() => {
+                  // A setting shows its new value where it was tapped, so the menu stays.
+                  if (item.value != null) {
+                    item.onPress();
+                    return;
+                  }
                   setOpen(false);
                   if (item.icon === "leave") setAsking(item);
                   else item.onPress();
@@ -142,6 +161,7 @@ export function TableMenu({ items }: { items: MenuItem[] }) {
               >
                 <MenuGlyph kind={item.icon} />
                 <Text style={[menu.itemText, item.danger && menu.dangerText]}>{item.label}</Text>
+                {item.value != null ? <Text style={menu.value}>{item.value}</Text> : null}
               </Pressable>
             ))}
           </View>
@@ -258,4 +278,5 @@ const menu = StyleSheet.create({
   item: { flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 14, paddingVertical: 14, borderBottomWidth: 1, borderBottomColor: "rgba(205, 210, 255, 0.1)" },
   itemText: { color: "#f7f7fc", fontSize: 15, fontWeight: "600" },
   dangerText: { color: "#fecaca" },
+  value: { marginStart: "auto", color: "#f6d36b", fontSize: 14, fontWeight: "800" },
 });

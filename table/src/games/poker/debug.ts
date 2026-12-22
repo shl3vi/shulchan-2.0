@@ -116,6 +116,7 @@ export const pokerDebug: GameDebug<PokerSettings> = {
   async reset(table) {
     const state = pokerOf(table);
     state.bought = {};
+    delete state.away;
     delete state.turn;
     delete state.autoDealAt;
     await openHand(state, state.smallBlind);

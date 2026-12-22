@@ -2,6 +2,7 @@ import { REFUSAL, TableRefused } from "../../errors.js";
 import { assertPlaying, noteActivity } from "../../idle.js";
 import { seatedCount } from "../../players.js";
 import type { GameMove } from "../types.js";
+import { backgammonClock } from "./clock.js";
 import { playBackgammon } from "./engine.js";
 import { moveInputs, type BackgammonAction } from "./schema.js";
 import { backgammonOf } from "./state.js";
@@ -25,6 +26,8 @@ function play<Type extends BackgammonAction["type"]>(type: Type): GameMove<objec
       const previous = state.board as Turn | undefined;
       const before = state.log.length;
       const game = (await playBackgammon(table, seat.id, action)) as Turn;
+      // A new game starts with a full clock, whoever begins it.
+      if (type === "restart") delete state.turn;
       noteActivity(table, Date.now());
       return { previous: previous ?? null, game, games: state.log.length - before };
     },
@@ -45,4 +48,5 @@ export const backgammonMoves: Record<string, GameMove> = {
   double: play("double"),
   answer: play("answer"),
   restart: play("restart"),
+  turnTime: backgammonClock.turnTime,
 };

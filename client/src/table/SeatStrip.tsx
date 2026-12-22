@@ -1,6 +1,8 @@
 import type { ReactNode } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import Ionicons from "@expo/vector-icons/Ionicons";
+import type { RunningClock } from "@/game/turnTime";
+import { TurnClock } from "./TurnClock";
 
 export type StripSeat = {
   id: string;
@@ -12,6 +14,8 @@ export type StripSeat = {
   /** A short value in the corner, such as a score or a tile count. */
   badge?: string;
   active?: boolean;
+  /** The time this player has left, while it is their turn. */
+  clock?: RunningClock | null;
   /** The tile the screen is showing details for. */
   chosen?: boolean;
   winner?: boolean;
@@ -95,6 +99,7 @@ export function SeatStrip({ seats, width, maxHeight, maxTotal, size }: {
               <Text style={[styles.badgeText, seat.active ? styles.badgeTextActive : null]}>{seat.badge}</Text>
             </View>
           ) : null}
+          {seat.clock ? <TurnClock clock={seat.clock} style={styles.clock} /> : null}
           {seat.winner ? (
             <View style={styles.trophy} pointerEvents="none">
               <Ionicons name="trophy" size={12} color="#1c1917" />
@@ -151,6 +156,7 @@ const styles = StyleSheet.create({
   badgeActive: { backgroundColor: "#86e3c4", borderColor: "#86e3c4" },
   badgeText: { color: "#dfe2ff", fontSize: 12, fontWeight: "900", textAlign: "center", fontVariant: ["tabular-nums"] },
   badgeTextActive: { color: "#171b35" },
+  clock: { top: 4, left: 4 },
   trophy: {
     position: "absolute",
     top: 4,

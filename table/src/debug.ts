@@ -158,6 +158,7 @@ async function addPlayer(config: DebugConfig, name: string) {
     await game.seat(table, player);
     table.players.push(player);
     if (!table.adminId) table.adminId = player.id;
+    game.stamp?.(table, Date.now());
   });
   await publishTable(config.tableId);
 }

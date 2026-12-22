@@ -2,6 +2,7 @@ import { REFUSAL, TableRefused } from "../../errors.js";
 import { assertPlaying, noteActivity } from "../../idle.js";
 import { TABLE_UNCHANGED, type TableRecord } from "../../store.js";
 import type { GameMove } from "../types.js";
+import { diceClock } from "./clock.js";
 import { openingDice, playDice } from "./engine.js";
 import { moveInputs, type DiceAction } from "./schema.js";
 import { MAX_PLAYERS } from "./seats.js";
@@ -33,6 +34,7 @@ const start: GameMove<object, MoveMark | typeof TABLE_UNCHANGED> = {
     const previous = state.play;
     const next = await openingDice(diceLineup(table), diceRules(state));
     state.play = next;
+    delete state.turn;
     noteActivity(table, Date.now());
     return { previous, next, started: true };
   },
@@ -72,4 +74,5 @@ export const diceMoves: Record<string, GameMove> = {
   roll: play("roll"),
   hold: play("hold"),
   score: play("score"),
+  turnTime: diceClock.turnTime,
 };

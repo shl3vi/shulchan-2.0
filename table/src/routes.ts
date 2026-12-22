@@ -4,7 +4,7 @@ import { gameFor, gameOf, kindOf, requestedKind } from "./games/index.js";
 import { endRoom, liveKitToken, mediaRoom, openRoom, VideoUnavailable } from "./livekit.js";
 import { readHost } from "./auth.js";
 import { nameProblem, playerName } from "./name.js";
-import { avoidSeats, blockPerson, blockedSeatIds, storeReport, unblockPerson } from "./safety.js";
+import { avoidSeats, blockPerson, blockedSeatIds, storeReport, takeReport, unblockPerson } from "./safety.js";
 import { tableSnapshot } from "./view.js";
 import { blockBody, joinBody, liveKitBody, readSchema, reportBody } from "./schema.js";
 import { openTable, noteJoin, noteJoinRefused, notePlayers, noteVideo } from "./events/ledger.js";
@@ -121,29 +121,45 @@ router.post("/:id/join", async (req, res) => {
     const joined = await withTable(id, async (table) => {
       if (table.closing) throw new JoinRefused(409, "Table is closing", REFUSAL.closing);
       if (!sameSecret(password, table.password)) throw new JoinRefused(403, "Wrong password", REFUSAL.wrongPassword);
+      // Only a signed-in host is ever given the admin secret, so its holder is the host, from the app or the installed
+      // web app. Any other browser player is a guest and is never made admin.
+      const host = table.adminSecret != null && sameSecret(adminSecret, table.adminSecret);
+      // One device, one seat, so nobody can fill the table or play two hands. Joining again gives back the seat it has,
+      // which also helps an app that lost its seat, or never got the answer to its first join.
+      const mine = table.players.find((player) => player.personKey?.toLowerCase() === personKey && !player.pendingRemoval);
+      if (mine) {
+        if (host) {
+          table.adminId = mine.id;
+          delete table.adminSecret;
+          delete mine.web;
+        }
+        return { player: mine, seated: seatedCount(table), again: true };
+      }
+      // Still in the hand they left. What they leave with is only known once it ends.
+      if (table.players.some((player) => player.personKey?.toLowerCase() === personKey)) {
+        throw new JoinRefused(409, "The hand you left is still being played", REFUSAL.handOpen);
+      }
       const taken = table.players.map((player) => player.seat);
       const avoid = await avoidSeats(personKey, table.players).catch(() => []);
       const game = gameOf(table);
       const seat = game.chooseSeat(taken, avoid);
       if (seat === undefined) throw new JoinRefused(400, "Table is full", REFUSAL.tableFull);
-      // Only a signed-in host is ever given the admin secret, so its holder is the host, from the app or the installed
-      // web app. Any other browser player is a guest and is never made admin.
-      const host = table.adminSecret != null && sameSecret(adminSecret, table.adminSecret);
       const guest = web && !host;
       const player = { id: crypto.randomUUID(), name, secret: crypto.randomUUID(), personKey, seat, ...(guest ? { web: true } : {}) };
       await game.seat(table, player);
       table.players.push(player);
+      game.stamp?.(table, Date.now());
       if (host) {
         table.adminId = player.id;
         delete table.adminSecret;
       } else if (!guest && !table.adminId) {
         table.adminId = player.id;
       }
-      return { player, seated: seatedCount(table) };
+      return { player, seated: seatedCount(table), again: false };
     });
     await publishTable(id);
     await notePlayers(id, joined.seated);
-    await noteJoin(id, web);
+    if (!joined.again) await noteJoin(id, web);
     await clearPasswordFailures(id, ip).catch(() => undefined);
     res.status(201).json({ id: joined.player.id, secret: joined.player.secret });
   } catch (error) {
@@ -250,7 +266,14 @@ router.post("/:id/report", async (req, res) => {
     res.status(401).json({ error: "Invalid player", code: REFUSAL.notSeated });
     return;
   }
+  let taken: Awaited<ReturnType<typeof takeReport>> = null;
   try {
+    taken = await takeReport(seated.player.personKey, target.personKey);
+    if (!taken) {
+      // What they sent before is already with us. The app thanks them all the same.
+      res.json({ ok: true, already: true });
+      return;
+    }
     await storeReport({
       tableId: id,
       reporterKey: seated.player.personKey,
@@ -261,6 +284,7 @@ router.post("/:id/report", async (req, res) => {
       note: body.note ?? null,
     });
   } catch (error) {
+    await taken?.giveBack().catch(() => undefined);
     reportCaught(id, error, "report", kindOf(seated.table));
     res.status(500).json({ error: "Could not store the report", code: REFUSAL.reportFailed });
     return;

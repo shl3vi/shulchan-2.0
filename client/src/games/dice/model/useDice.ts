@@ -1,6 +1,7 @@
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { diceCount, onSavedRoll, ROLLS_PER_TURN, scoreFor, type Category, type Game, type Player } from "@rules/dice";
 import { useGameSession } from "@/game/GameSession";
+import { runningClock } from "@/game/turnTime";
 import { totalOf } from "./card";
 import { diceRulesOf, diceView } from "./view";
 
@@ -9,7 +10,8 @@ export type DiceIntent =
   | { type: "start" }
   | { type: "roll" }
   | { type: "hold"; index: number }
-  | { type: "score"; category: Category };
+  | { type: "score"; category: Category }
+  | { type: "turnTime"; seconds: number };
 
 /** What changed when the model took a new game from the server, so a screen can call it out. */
 export type DiceChange = {
@@ -105,6 +107,8 @@ export function useDice(onChange?: (change: DiceChange) => void) {
       if (!canScoreNow) return;
       send("score", { category: intent.category });
       setSelected(null);
+    } else if (intent.type === "turnTime") {
+      send("turnTime", { seconds: intent.seconds });
     }
   }
 
@@ -147,6 +151,10 @@ export function useDice(onChange?: (change: DiceChange) => void) {
     /** Everyone in the game, highest total first, once it is over. */
     ranking: over ? [...game!.players].sort((a, b) => totalOf(b, rules) - totalOf(a, rules)) : [],
     dispatch,
+    /** The time left in this turn, or null when nobody is on the clock. */
+    clock: runningClock(state),
+    /** Seconds for each turn, or 0 for no clock. The admin sets it. */
+    turnSeconds: view?.turnSeconds ?? 0,
     /** The table around the game: seats, pause, idle closing, errors, leaving. */
     table: {
       players: state?.players ?? [],

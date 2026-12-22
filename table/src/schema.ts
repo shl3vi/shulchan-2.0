@@ -7,7 +7,8 @@ export const joinBody = z.object({
   name: z.string().min(1).max(24),
   password: z.string().regex(/^\d{6}$/),
   adminSecret: z.string().regex(uuid).optional(),
-  personKey: z.string().regex(uuid),
+  /** Lowercase, so one device sent in other letters is still the same person. */
+  personKey: z.string().regex(uuid).toLowerCase(),
   /** What the player joined from. Older apps send none. */
   platform: z.enum(["ios", "android", "web"]).optional(),
 }).strict();
