@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from "react";
 import { Platform } from "react-native";
-import { installWay, type InstallWay } from "@/pwa/installWay";
+import { router } from "expo-router";
+import { installWay, leaveAppUrl, type InstallWay } from "@/pwa/installWay";
 
 /** What Chrome hands over when the page can be installed. It can be used once. */
 type InstallOffer = Event & { prompt: () => Promise<void>; userChoice: Promise<{ outcome: "accepted" | "dismissed" }> };
@@ -68,6 +69,38 @@ function currentWay(): InstallWay {
     touchPoints: navigator.maxTouchPoints,
     canPrompt: (window as InstallWindow).loochkaInstallOffer != null,
   });
+}
+
+/**
+ * Inside Instagram, Threads or Facebook: asks that app to open "Create a new table" in the phone's own browser, where
+ * LOOCHKA can be installed. False anywhere else. Call it straight from a tap: an iPhone ignores it otherwise.
+ */
+export function leaveInAppBrowser() {
+  if (!web || installed) return false;
+  const url = leaveAppUrl({ agent: navigator.userAgent, touchPoints: navigator.maxTouchPoints }, `${location.origin}/play/create-table`);
+  if (!url) return false;
+  location.href = url;
+  return true;
+}
+
+let opening = false;
+
+/**
+ * Opens "Create a new table". Inside Instagram, Threads or Facebook it goes to the phone's own browser, and the page
+ * left behind shows how to get there by hand, because the app can refuse without saying so.
+ */
+export function openCreateTable() {
+  if (opening) return;
+  if (!leaveInAppBrowser()) {
+    router.push("/create-table");
+    return;
+  }
+  opening = true;
+  // Changing the page's address at once could cancel the way out.
+  setTimeout(() => {
+    opening = false;
+    router.push("/create-table");
+  }, 300);
 }
 
 /** Shows the browser's own install question. False when there was none to show. */

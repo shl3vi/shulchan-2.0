@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { installWay } from "./installWay.ts";
+import { installWay, leaveAppUrl } from "./installWay.ts";
 
 const way = (agent: string, touchPoints = 0, canPrompt = false) => installWay({ agent, touchPoints, canPrompt });
 
@@ -24,7 +24,36 @@ test("Safari on a Mac gets Add to Dock, other browsers there their own menu", ()
 });
 
 test("a page open inside another app is sent to a real browser", () => {
-  assert.equal(way(`${IPHONE} Mobile/15E148 Instagram 400.0.0`, 5), "in-app");
+  assert.equal(way(`${IPHONE} Mobile/15E148 Snapchat/13.0`, 5), "in-app");
   assert.equal(way(`${IPHONE} Mobile/15E148`, 5), "in-app");
   assert.equal(way("Mozilla/5.0 (Linux; Android 15; Pixel 9; wv) AppleWebKit/537.36 Version/4.0 Chrome/140.0.0.0 Mobile Safari/537.36", 5), "in-app");
+});
+
+const PAGE = "https://loochka.com/play/create-table";
+const WEBVIEW = "Mozilla/5.0 (Linux; Android 15; Pixel 9; wv) AppleWebKit/537.36 Version/4.0 Chrome/140.0.0.0 Mobile Safari/537.36";
+const leave = (agent: string, touchPoints = 5) => leaveAppUrl({ agent, touchPoints }, PAGE);
+
+test("Instagram, Threads and Facebook on an iPhone are each asked in their own way to open the browser", () => {
+  const encoded = "https%3A%2F%2Floochka.com%2Fplay%2Fcreate-table";
+  assert.equal(leave(`${IPHONE} Mobile/15E148 Instagram 400.0.0`), `instagram://extbrowser/?url=${encoded}`);
+  assert.equal(leave(`${IPHONE} Mobile/15E148 Barcelona 400.0.0`), `barcelona://extbrowser/?url=${encoded}`);
+  assert.equal(leave(`${IPHONE} Mobile/15E148 [FBAN/FBIOS;FBAV/500.0.0]`), "x-safari-https://loochka.com/play/create-table");
+  assert.equal(leave(`${MAC} AppleWebKit/605.1.15 (KHTML, like Gecko) Instagram 400.0.0`), `instagram://extbrowser/?url=${encoded}`);
+});
+
+test("on Android they get an intent any browser can take", () => {
+  for (const app of ["Instagram 400.0.0 Android", "[FB_IAB/FB4A;FBAV/500.0.0;]"]) {
+    assert.equal(
+      leave(`${WEBVIEW} ${app}`),
+      "intent://loochka.com/play/create-table#Intent;scheme=https;action=android.intent.action.VIEW;"
+        + "category=android.intent.category.BROWSABLE;S.browser_fallback_url=https%3A%2F%2Floochka.com%2Fplay%2Fcreate-table;end",
+    );
+    assert.equal(way(`${WEBVIEW} ${app}`, 5), "leave");
+  }
+});
+
+test("a real browser and other apps are left alone", () => {
+  for (const agent of [ANDROID, WEBVIEW, `${IPHONE} Version/26.0 Mobile/15E148 Safari/604.1`, `${IPHONE} Mobile/15E148 Snapchat/13.0`]) {
+    assert.equal(leave(agent), null);
+  }
 });

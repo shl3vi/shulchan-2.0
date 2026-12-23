@@ -12,7 +12,7 @@ import { UpdateNotice, useRemoteConfig } from "@/game/UpdateNotice";
 import { useHost } from "@/game/useHost";
 import { useKeyboardInset } from "@/game/useKeyboardInset";
 import { isRtl, LOCALES, LOCALE_LABEL, locale, setLocale, subscribeLocale, t } from "@/i18n";
-import { useCanHost } from "@/pwa/install";
+import { openCreateTable, useCanHost } from "@/pwa/install";
 import { BottomSheet } from "@/ui/BottomSheet";
 import { ConfirmDialog } from "@/ui/ConfirmDialog";
 import { NameEditor } from "@/ui/NameEditor";
@@ -166,7 +166,7 @@ export default function HomeScreen() {
           styles.createButton,
           pressed && styles.buttonPressed,
         ]}
-        onPress={() => router.push("/create-table")}
+        onPress={openCreateTable}
         accessibilityRole="button"
       >
         <View style={[styles.actionIcon, styles.primaryActionIcon]}>

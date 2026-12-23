@@ -3,7 +3,7 @@ import { Image, Pressable, StyleSheet, Text, View } from "react-native";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import * as Clipboard from "expo-clipboard";
 import { isRtl, t, type MessageKey } from "@/i18n";
-import { askToInstall, useInstall } from "@/pwa/install";
+import { askToInstall, leaveInAppBrowser, useInstall } from "@/pwa/install";
 import type { InstallWay } from "@/pwa/installWay";
 import { lobby } from "@/ui/lobby/lobbyStyles";
 
@@ -27,6 +27,8 @@ const STEPS: Record<InstallWay, Step[]> = {
     { icon: "copy-outline", text: "installInApp" },
     { icon: "globe-outline", text: "installInAppPaste" },
   ],
+  // The button above opens the browser.
+  leave: [{ icon: "ellipsis-horizontal", text: "installLeaveByHand" }],
 };
 
 /**
@@ -49,6 +51,7 @@ export function InstallSteps() {
       {way === "prompt" ? (
         <Button icon="download-outline" label={t("installButton")} onPress={() => void askToInstall().catch(() => undefined)} />
       ) : null}
+      {way === "leave" ? <Button icon="open-outline" label={t("installLeave")} onPress={() => void leaveInAppBrowser()} /> : null}
       {steps.map((step, index) => (
         <View key={step.text} style={[styles.step, isRtl() && styles.reverse]}>
           {step.icon === "app" ? <AppIcon size={38} /> : (
@@ -59,8 +62,9 @@ export function InstallSteps() {
           <Text style={[styles.stepText, { textAlign: align }]}>{steps.length > 1 ? `${index + 1}. ${t(step.text)}` : t(step.text)}</Text>
         </View>
       ))}
-      {way === "in-app" ? (
+      {way === "in-app" || way === "leave" ? (
         <Button
+          quiet={way === "leave"}
           icon={copied ? "checkmark" : "copy-outline"}
           label={t(copied ? "copied" : "copy")}
           onPress={() => void Clipboard.setStringAsync(location.href).then(() => setCopied(true)).catch(() => undefined)}
@@ -95,15 +99,15 @@ function AppIcon({ size }: { size: number }) {
   );
 }
 
-function Button({ icon, label, onPress }: { icon: IconName; label: string; onPress: () => void }) {
+function Button({ icon, label, onPress, quiet }: { icon: IconName; label: string; onPress: () => void; quiet?: boolean }) {
   return (
     <Pressable
-      style={({ pressed }) => [lobby.deal, styles.button, isRtl() && styles.reverse, pressed && lobby.pressed]}
+      style={({ pressed }) => [lobby.deal, styles.button, quiet && styles.quiet, isRtl() && styles.reverse, pressed && lobby.pressed]}
       onPress={onPress}
       accessibilityRole="button"
     >
-      <Ionicons name={icon} size={20} color="#2a130a" />
-      <Text style={lobby.dealText}>{label}</Text>
+      <Ionicons name={icon} size={20} color={quiet ? "#c8ceff" : "#2a130a"} />
+      <Text style={[lobby.dealText, quiet && styles.quietText]}>{label}</Text>
     </Pressable>
   );
 }
@@ -119,6 +123,8 @@ const styles = StyleSheet.create({
   title: { color: "#f7f7fc", fontSize: 19, lineHeight: 25, fontWeight: "900" },
   body: { color: "#c8ceff", fontSize: 15, lineHeight: 22 },
   button: { marginTop: 0, flexDirection: "row", justifyContent: "center", gap: 8 },
+  quiet: { backgroundColor: "transparent", borderWidth: 1, borderColor: "rgba(198, 203, 255, 0.35)", shadowOpacity: 0, elevation: 0 },
+  quietText: { color: "#c8ceff" },
   reverse: { flexDirection: "row-reverse" },
   step: { flexDirection: "row", alignItems: "center", gap: 12 },
   stepIcon: {

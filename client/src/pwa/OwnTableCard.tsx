@@ -1,11 +1,9 @@
 import { Pressable, StyleSheet, Text, View } from "react-native";
-import { useRouter } from "expo-router";
 import { isRtl, t } from "@/i18n";
-import { useCanHost } from "@/pwa/install";
+import { openCreateTable, useCanHost } from "@/pwa/install";
 
 /** Browser tab only, under an invite: tells a guest they can open a table too. The page it leads to asks to install. */
 export function OwnTableCard() {
-  const router = useRouter();
   const canHost = useCanHost();
   if (canHost !== false) return null;
   const align = isRtl() ? "right" : "left";
@@ -15,7 +13,7 @@ export function OwnTableCard() {
       <Text style={[styles.body, { textAlign: align }]}>{t("installBody")}</Text>
       <Pressable
         style={({ pressed }) => [styles.button, pressed && styles.pressed]}
-        onPress={() => router.push("/create-table")}
+        onPress={openCreateTable}
         accessibilityRole="button"
       >
         <Text style={styles.buttonText}>{t("installButton")}</Text>
