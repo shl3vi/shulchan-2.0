@@ -1,6 +1,7 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { Platform, StyleSheet, View } from "react-native";
 import { DarkTheme, Stack, ThemeProvider } from "expo-router";
+import { SafeAreaProvider } from "react-native-safe-area-context";
 import { GameSessionProvider, useGameSession } from "@/game/GameSession";
 import { warmUpAds } from "@/ads/AdBanner";
 import { loadRemoteConfig } from "@/game/remoteConfig";
@@ -26,7 +27,7 @@ const navigationTheme = {
 };
 
 export default function RootLayout() {
-  return (
+  const app = (
     <ThemeProvider value={navigationTheme}>
       <CrashScreen>
         <GameSessionProvider>
@@ -35,6 +36,9 @@ export default function RootLayout() {
       </CrashScreen>
     </ThemeProvider>
   );
+  // On the web Expo Router reports no notch at all, and leaves measuring it to the app. Without this, the installed
+  // app on an iPhone draws under the clock and the Dynamic Island.
+  return Platform.OS === "web" ? <SafeAreaProvider>{app}</SafeAreaProvider> : app;
 }
 
 function Shell() {
