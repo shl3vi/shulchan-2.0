@@ -12,6 +12,7 @@ export type Moderator = {
   removeDevice(tableId: string, deviceId: string): Promise<{ status: number; body: unknown }>;
   ban(kind: BanKind, value: string, note: string | undefined, by: string): Promise<{ status: number; body: unknown }>;
   unban(kind: BanKind, value: string): Promise<{ status: number; body: unknown }>;
+  setFlag(name: string, on: boolean, by: string): Promise<{ status: number; body: unknown }>;
 };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -49,7 +50,20 @@ export function httpModerator(url: string, token: string): Moderator {
     removeDevice: (tableId, deviceId) => call(`/tables/${encodeURIComponent(tableId)}/remove`, { deviceId }),
     ban: (kind, value, note, by) => call("/bans", { kind, value, ...(note ? { note } : {}), by }),
     unban: (kind, value) => call("/bans/remove", { kind, value }),
+    setFlag: (name, on, by) => call("/flags", { name, on, by }),
   };
+}
+
+/** Which switches exist is the table service's to say: it refuses a name it does not know. */
+export const flagBody = z.object({ name: z.string().regex(/^[A-Za-z]{1,40}$/), on: z.boolean() }).strict();
+
+export type Flag = { name: string; on: boolean; updatedBy: string | null; updatedAt: Date | null };
+
+export async function listFlags(pool: Pool) {
+  const found = await pool.query<Flag>(
+    `SELECT name, on_now AS "on", updated_by AS "updatedBy", updated_at AS "updatedAt" FROM flags ORDER BY name`,
+  );
+  return found.rows;
 }
 
 export type Ban = { kind: BanKind; value: string; note: string | null; createdBy: string | null; createdAt: Date };

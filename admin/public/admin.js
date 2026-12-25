@@ -438,6 +438,59 @@ $("ban-form").addEventListener("submit", async (event) => {
   void loadBans(said);
 });
 
+// ---- Features: switches the table service reads. The app picks up a change the next time it asks for its config.
+
+const FEATURES = {
+  iphoneWebHost: {
+    title: "iPhone: open tables from the browser",
+    about: "On: anyone on an iPhone can sign in and open a table in Safari or Chrome, without installing LOOCHKA. "
+      + "Off: they are asked to install it first, like everyone else in a browser. "
+      + "Tables already open stay open, and joining a table always works.",
+  },
+};
+
+/** `said` is what the last change did, shown over the fresh list. */
+async function loadFeatures(said = "") {
+  const turn = ++latest;
+  const message = $("features-message");
+  let result;
+  try {
+    result = await get("/api/flags");
+  } catch {
+    result = null;
+  }
+  if (turn !== latest) return;
+  if (!result) {
+    $("feature-rows").replaceChildren();
+    message.textContent = "Couldn't load the features. Refresh the page to try again.";
+    return;
+  }
+  message.textContent = result.actions ? said : "Switches are locked: set TABLE_URL and MODERATION_TOKEN on the admin service.";
+  $("feature-rows").replaceChildren(...result.flags.map((flag) => {
+    const feature = FEATURES[flag.name] ?? { title: flag.name, about: "" };
+    const row = element("li");
+    const copy = element("div");
+    const title = element("h2", feature.title);
+    title.id = `feature-${flag.name}`;
+    copy.append(title, element("p", feature.about));
+    if (flag.updatedAt) copy.append(element("p", `Turned ${flag.on ? "on" : "off"} ${timeFormat.format(new Date(flag.updatedAt))}${flag.updatedBy ? ` by ${flag.updatedBy}` : ""}`, "hint"));
+    const button = element("button", flag.on ? "On" : "Off", "switch");
+    button.type = "button";
+    button.setAttribute("role", "switch");
+    button.setAttribute("aria-checked", String(flag.on));
+    button.setAttribute("aria-labelledby", title.id);
+    button.disabled = !result.actions;
+    button.addEventListener("click", async () => {
+      if (!confirm(`Turn ${flag.on ? "off" : "on"} “${feature.title}”? This is live for players.`)) return;
+      button.disabled = true;
+      const answer = await post("/api/flags", { name: flag.name, on: !flag.on }).catch(() => ({ ok: false }));
+      void loadFeatures(answer.ok ? "Saved." : "That didn't work. Try again in a moment.");
+    });
+    row.append(copy, button);
+    return row;
+  }));
+}
+
 /** One entry per section: its address, its list, and the page that shows one item, if it has one. */
 const SECTIONS = [
   {
@@ -451,6 +504,7 @@ const SECTIONS = [
     load: createList($("support"), { path: "/api/support", items: "messages", one: "message", row: messageRow }),
   },
   { home: "/bans", title: "Bans", list: $("bans"), load: () => loadBans() },
+  { home: "/features", title: "Features", list: $("features"), load: () => loadFeatures() },
 ];
 
 /** Shows what the address says: a section's list, or one item of it. */

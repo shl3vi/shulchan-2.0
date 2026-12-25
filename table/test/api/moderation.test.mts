@@ -77,3 +77,14 @@ test("a banned account's tables close, it is signed out, and it can't open a tab
   await admin("/bans/remove", { kind: "account", value: opened.host.email });
   assert.equal((await call("/api/games", { body: { kind: "poker", smallBlind: 5, buyIn: 500 }, headers: back.auth })).status, 201);
 });
+
+test("an admin's switch reaches the app's config at once", async () => {
+  const flags = async () => (await call("/api/config")).json.flags;
+  assert.deepEqual(await flags(), { iphoneWebHost: true });
+  assert.equal((await call("/moderation/flags", { body: { name: "iphoneWebHost", on: false } })).status, 404, "not without the token");
+  assert.equal((await admin("/flags", { name: "nope", on: false })).status, 400);
+  assert.equal((await admin("/flags", { name: "iphoneWebHost", on: false, by: "admin@example.com" })).status, 200);
+  assert.deepEqual(await flags(), { iphoneWebHost: false });
+  assert.equal((await admin("/flags", { name: "iphoneWebHost", on: true })).status, 200);
+  assert.deepEqual(await flags(), { iphoneWebHost: true });
+});

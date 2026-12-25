@@ -1,14 +1,14 @@
-import { useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { Platform, Pressable, StyleSheet, Text, TextInput, View, type TextInputInstance } from "react-native";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import * as AppleAuthentication from "expo-apple-authentication";
 import { Image } from "expo-image";
-import { useRouter } from "expo-router";
+import { useFocusEffect, useRouter } from "expo-router";
 import { errorCode, errorText, openTableOf, type OpenTable } from "@/game/errors";
 import { useGameSession } from "@/game/GameSession";
 import { nameProblem, playerName } from "@/game/name";
 import { saveName, useSavedName } from "@/game/nameStore";
-import { updateMode } from "@/game/remoteConfig";
+import { loadRemoteConfig, updateMode } from "@/game/remoteConfig";
 import { useRemoteConfig } from "@/game/UpdateNotice";
 import { useHost } from "@/game/useHost";
 import { gameList, games, type GameKind } from "@/games/registry";
@@ -21,9 +21,22 @@ import { lobby } from "@/ui/lobby/lobbyStyles";
 import { NameSheet, PlayingAs } from "@/ui/NameEditor";
 import { PasswordSignIn } from "@/ui/PasswordSignIn";
 
-/** Opening a table is for signed-in hosts, in the phone app or the installed web app. A browser tab is asked to install first. */
+/**
+ * Opening a table is for signed-in hosts, in the phone app, the installed web app, or a browser on an iPhone while an
+ * admin allows it. Any other browser tab is asked to install first.
+ */
 export default function CreateTableRoute() {
   const canHost = useCanHost();
+  // A tab can stay open for days, so the admin's switch is read again whenever this page comes into view.
+  useFocusEffect(useCallback(() => {
+    if (Platform.OS !== "web") return;
+    const read = () => {
+      if (!document.hidden) void loadRemoteConfig();
+    };
+    read();
+    document.addEventListener("visibilitychange", read);
+    return () => document.removeEventListener("visibilitychange", read);
+  }, []));
   if (canHost === null) return null;
   if (!canHost) return <LobbyPage title={t("createTable")}><InstallSteps /></LobbyPage>;
   return <CreateTableScreen />;

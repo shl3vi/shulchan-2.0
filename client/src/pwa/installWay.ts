@@ -16,6 +16,14 @@ const IN_APP = /FBAN|FBAV|FB_IAB|Instagram|Barcelona|\bLine\/|MicroMessenger|Sna
 const isIos = ({ agent, touchPoints }: Device) => /iPhone|iPad|iPod/i.test(agent) || (/Macintosh/i.test(agent) && touchPoints > 1);
 
 /**
+ * A browser on an iPhone where a person could sign in: Safari, Chrome and the like. Not an iPad, and not a browser
+ * inside another app, where Google refuses to sign anyone in.
+ */
+export function isIphoneBrowser(agent: string) {
+  return /iPhone/i.test(agent) && /Safari\//.test(agent) && !IN_APP.test(agent);
+}
+
+/**
  * The address that makes Instagram, Threads or Facebook open `target` in the phone's own browser. Null anywhere else:
  * an app that does not know these addresses can replace the page with an error.
  * Android's is documented. The iPhone ones are not, and work only when opened during a tap; Instagram also asks the

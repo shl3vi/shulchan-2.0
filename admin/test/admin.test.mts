@@ -229,6 +229,8 @@ test("without the table service set up, a report shows its table but offers no a
   });
   assert.equal((await send(site.address, "/api/tables/777/close", session, {})).status, 503);
   assert.deepEqual(await (await open("/api/bans", session)).json(), { bans: [], actions: false });
+  assert.deepEqual(await (await open("/api/flags", session)).json(), { flags: [{ name: "iphoneWebHost", on: true, updatedBy: null, updatedAt: null }], actions: false });
+  assert.equal((await send(site.address, "/api/flags", session, { name: "iphoneWebHost", on: false })).status, 503);
 });
 
 test("an admin can remove a player, ban and lift a ban, and close the table", async () => {
@@ -258,10 +260,17 @@ test("an admin can remove a player, ban and lift a ban, and close the table", as
     assert.equal((await send(acting.address, "/api/bans/remove", mine, { kind: "account", value: "host@example.com" })).status, 200);
     assert.equal((await report()).hostBanned, false);
 
+    assert.equal((await send(acting.address, "/api/flags", "", { name: "iphoneWebHost", on: false })).status, 401, "signed in only");
+    assert.equal((await send(acting.address, "/api/flags", mine, { name: "iphoneWebHost", on: "no" })).status, 400);
+    assert.equal((await send(acting.address, "/api/flags", mine, { name: "nope", on: true })).status, 400);
+    assert.equal((await send(acting.address, "/api/flags", mine, { name: "iphoneWebHost", on: false })).status, 200);
+    const { flags } = (await (await fetch(`${acting.address}/api/flags`, { headers: { cookie: mine } })).json()) as any;
+    assert.deepEqual([flags[0].on, flags[0].updatedBy], [false, ADMIN]);
+
     assert.equal((await send(acting.address, "/api/tables/777/close", mine, {})).status, 200);
     assert.equal((await send(acting.address, "/api/tables/777/close", mine, {})).status, 404, "the table service's answer comes back");
     assert.deepEqual((await report()).table, { open: false, hostEmail: null, seated: false });
-    assert.deepEqual(fake.calls.map((call) => call[0]), ["remove", "ban", "ban", "unban", "close", "close"]);
+    assert.deepEqual(fake.calls.map((call) => call[0]), ["remove", "ban", "ban", "unban", "flag", "flag", "close", "close"]);
     assert.deepEqual(fake.calls[1], ["ban", "device", DEVICE, "Shouting", ADMIN]);
     assert.match(await (await fetch(`${acting.address}/bans`, { headers: { cookie: mine } })).text(), /Ban a device or an account/);
   } finally {

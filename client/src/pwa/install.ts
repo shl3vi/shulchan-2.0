@@ -1,7 +1,8 @@
 import { useSyncExternalStore } from "react";
 import { Platform } from "react-native";
 import { router } from "expo-router";
-import { installWay, leaveAppUrl, type InstallWay } from "@/pwa/installWay";
+import { remoteConfig, remoteConfigAsked, subscribeRemoteConfig } from "@/game/remoteConfig";
+import { installWay, isIphoneBrowser, leaveAppUrl, type InstallWay } from "@/pwa/installWay";
 
 /** What Chrome hands over when the page can be installed. It can be used once. */
 type InstallOffer = Event & { prompt: () => Promise<void>; userChoice: Promise<{ outcome: "accepted" | "dismissed" }> };
@@ -47,13 +48,32 @@ function subscribe(listener: () => void) {
   };
 }
 
+/** True in a browser tab, false in the phone app and the installed web app. Null as in useCanHost. */
+export function useInTab(): boolean | null {
+  return useSyncExternalStore<boolean | null>(subscribe, () => web && !installed, () => null);
+}
+
+const iphoneTab = web && isIphoneBrowser(navigator.userAgent);
+
 /**
- * True where a person can sign in and open tables: the phone app, and the web app once it is installed.
- * A browser tab is for guests. Null only while the browser build's ready-made HTML is being picked up.
+ * True where a person can sign in and open tables: the phone app, the web app once it is installed, and a browser on
+ * an iPhone while the `iphoneWebHost` switch on the admin site is on. Any other browser tab is for guests.
+ * Null while the browser build's ready-made HTML is being picked up, and on an iPhone until the switch is known.
  * This decides what is shown; the server still asks for a sign-in to open a table.
  */
 export function useCanHost(): boolean | null {
-  return useSyncExternalStore<boolean | null>(subscribe, () => !web || installed, () => null);
+  return useSyncExternalStore<boolean | null>(subscribeCanHost, canHost, () => null);
+}
+
+function canHost() {
+  if (!web || installed) return true;
+  if (!iphoneTab) return false;
+  return remoteConfigAsked() ? remoteConfig().flags.iphoneWebHost : null;
+}
+
+function subscribeCanHost(listener: () => void) {
+  const stop = [subscribe(listener), subscribeRemoteConfig(listener)];
+  return () => stop.forEach((end) => end());
 }
 
 export function useInstall(): { way: InstallWay; progress: InstallProgress } {

@@ -14,6 +14,7 @@ import { allGames } from "./games/index.js";
 import { allowedOrigins, cors, rateLimit } from "./http.js";
 import { healthLimit, sharedCheck } from "./health.js";
 import { router } from "./routes.js";
+import { ensureFlags, readFlags } from "./flags.js";
 import { moderationRouter } from "./moderation.js";
 import { attachCluster } from "./cluster.js";
 import { startIdleWatch, stopIdleWatch } from "./idleWatch.js";
@@ -43,6 +44,7 @@ installAnalytics();
 installCrashHandlers();
 await connectRedis();
 await ensureReviewAccount();
+await ensureFlags();
 // Before the first expiry pass: time the server or an engine was down is given back to tables first.
 await startAliveNotes();
 whenExpiring(async () => ((await catchUpServer()) ? downGames() : null));
@@ -251,8 +253,8 @@ ${webBase ? `<p><a id="web" class="web" href="${escapeHtml(`${webBase}?${new URL
 </body>
 </html>`);
 });
-app.get("/api/config", (req, res) => {
-  res.json(publicConfigFor(regionOf(req.query.region)));
+app.get("/api/config", async (req, res) => {
+  res.json({ ...publicConfigFor(regionOf(req.query.region)), flags: await readFlags() });
 });
 app.use("/api/games", router);
 app.use(supportRouter);

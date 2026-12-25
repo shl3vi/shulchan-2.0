@@ -22,6 +22,8 @@ export type RemoteConfig = {
   update: { minVersion: string; force: boolean; iosUrl: string; androidUrl: string };
   announcement: string;
   names: { embedded: string[]; words: string[] };
+  /** What an admin turns on and off on the admin site. */
+  flags: { iphoneWebHost: boolean };
 };
 
 function modeOf(value: unknown): AdsMode | null {
@@ -35,9 +37,12 @@ const fallback: RemoteConfig = {
   update: { minVersion: "", force: false, iosUrl: "", androidUrl: "" },
   announcement: "",
   names: { embedded: [], words: [] },
+  flags: { iphoneWebHost: false },
 };
 
 let current = fallback;
+/** True once the server answered or could not be reached, so a screen that waits for a flag never waits for good. */
+let asked = false;
 
 const DEFAULT_VIDEO: VideoQuality = { width: 320, height: 240, frameRate: 15, maxKbps: 150 };
 
@@ -49,6 +54,10 @@ const listeners = new Set<() => void>();
 
 export function remoteConfig() {
   return current;
+}
+
+export function remoteConfigAsked() {
+  return asked;
 }
 
 export function subscribeRemoteConfig(listener: () => void) {
@@ -167,6 +176,7 @@ function apply(body: unknown): RemoteConfig {
     },
     announcement: text(record.announcement, 280).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, ""),
     names: { embedded: terms(names?.embedded), words: terms(names?.words) },
+    flags: { iphoneWebHost: bool(object(record.flags)?.iphoneWebHost, false) },
   };
 }
 
@@ -178,9 +188,11 @@ export async function loadRemoteConfig() {
     const next = apply(await response.json());
     current = next;
     setNameExtras(next.names.embedded, next.names.words);
-    listeners.forEach((listener) => listener());
   } catch {
-    // The built-in values stay in place when the config cannot be reached.
+    // The values already here stay in place when the config cannot be reached.
+  } finally {
+    asked = true;
+    listeners.forEach((listener) => listener());
   }
 }
 

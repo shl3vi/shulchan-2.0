@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { installWay, leaveAppUrl } from "./installWay.ts";
+import { installWay, isIphoneBrowser, leaveAppUrl } from "./installWay.ts";
 
 const way = (agent: string, touchPoints = 0, canPrompt = false) => installWay({ agent, touchPoints, canPrompt });
 
@@ -56,4 +56,14 @@ test("a real browser and other apps are left alone", () => {
   for (const agent of [ANDROID, WEBVIEW, `${IPHONE} Version/26.0 Mobile/15E148 Safari/604.1`, `${IPHONE} Mobile/15E148 Snapchat/13.0`]) {
     assert.equal(leave(agent), null);
   }
+});
+
+test("only a real browser on an iPhone counts as one", () => {
+  assert.equal(isIphoneBrowser(`${IPHONE} Version/26.0 Mobile/15E148 Safari/604.1`), true);
+  assert.equal(isIphoneBrowser(`${IPHONE} CriOS/140.0.0.0 Mobile/15E148 Safari/604.1`), true);
+  assert.equal(isIphoneBrowser(`${IPHONE} Mobile/15E148 Instagram 390.0.0`), false, "inside another app");
+  assert.equal(isIphoneBrowser(`${IPHONE} Mobile/15E148`), false, "a web view");
+  assert.equal(isIphoneBrowser(ANDROID), false);
+  assert.equal(isIphoneBrowser(`${MAC} AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Safari/605.1.15`), false, "a Mac, and an iPad that says it is one");
+  assert.equal(isIphoneBrowser("Mozilla/5.0 (iPad; CPU OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/140.0.0.0 Mobile/15E148 Safari/604.1"), false);
 });

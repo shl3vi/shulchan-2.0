@@ -3,6 +3,7 @@ import { z } from "zod";
 import { closeTable } from "./closeTable.js";
 import { pool } from "./db.js";
 import { isDebugTable } from "./debug.js";
+import { flagBody, setFlag } from "./flags.js";
 import { reportCaught } from "./events/report.js";
 import { notePlayers } from "./events/ledger.js";
 import { endRoom, mediaRoom } from "./livekit.js";
@@ -180,6 +181,17 @@ export function moderationRouter() {
       return;
     }
     res.json({ removed: await removeBan(body.data.kind, body.data.value) });
+  });
+
+  router.post("/flags", async (req, res) => {
+    const body = flagBody.safeParse(req.body);
+    if (!body.success) {
+      res.status(400).json({ error: "Invalid request" });
+      return;
+    }
+    const { name, on, by } = body.data;
+    await setFlag(name, on, by);
+    res.json({ name, on });
   });
 
   return router;

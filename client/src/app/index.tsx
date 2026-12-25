@@ -20,8 +20,8 @@ import * as Application from "expo-application";
 import * as Updates from "expo-updates";
 
 /**
- * The same home in the phone app, the installed web app and a browser tab. A tab is for guests, so it shows no
- * account, and "Create a new table" leads to installing LOOCHKA.
+ * The same home in the phone app, the installed web app and a browser tab. A tab that can't sign in (useCanHost) shows
+ * no account, and "Create a new table" there leads to installing LOOCHKA.
  */
 export default function HomeScreen() {
   const router = useRouter();

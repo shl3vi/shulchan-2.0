@@ -130,3 +130,14 @@ button.button { border: 0; }
 .ban-form { padding: 12px 0 0; border: 0; }
 #bans .card + .card { margin-top: 16px; }
 #ban-rows tr { cursor: default; }
+
+.features { list-style: none; margin: 0; padding: 0; }
+.features li { display: flex; align-items: center; justify-content: space-between; gap: 24px; }
+.features li + li { margin-top: 18px; padding-top: 18px; border-top: 1px solid var(--line); }
+.features h2 { margin: 0 0 4px; }
+.features p { margin: 0; max-width: 70ch; color: var(--muted); }
+.features .hint { margin-top: 6px; }
+.switch { flex: none; display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0; border: 0; background: none; font-weight: 600; }
+.switch::before { content: ""; width: 46px; height: 28px; border-radius: 999px; background: radial-gradient(circle 11px at 14px 14px, #fff 96%, transparent) #8b90a8; }
+.switch[aria-checked="true"]::before { background: radial-gradient(circle 11px at 32px 14px, #fff 96%, transparent) var(--accent); }
+.switch:disabled { opacity: .55; cursor: default; }

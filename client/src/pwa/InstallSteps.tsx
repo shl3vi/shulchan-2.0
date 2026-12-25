@@ -32,7 +32,7 @@ const STEPS: Record<InstallWay, Step[]> = {
 };
 
 /**
- * What "Create a new table" shows in a browser tab: opening a table needs the installed web app, and a sign-in there.
+ * What "Create a new table" shows in a browser tab that can't sign in (useCanHost): opening a table needs the installed web app, and a sign-in there.
  * Where the browser can install by itself there is a button for it; everywhere else, the steps for this device. After
  * a yes to the browser's question, it shows the icon to look for.
  */
@@ -41,13 +41,15 @@ export function InstallSteps() {
   const [copied, setCopied] = useState(false);
   const align = isRtl() ? "right" : "left";
   const steps = STEPS[way];
+  // Inside another app the way on is the phone's browser, whatever that browser then asks for.
+  const inApp = way === "in-app" || way === "leave";
 
   if (progress !== "none") return <Installed adding={progress === "adding"} />;
 
   return (
     <View style={[lobby.felt, styles.card]}>
-      <Text style={[styles.title, { textAlign: align }]}>{t("installPageTitle")}</Text>
-      <Text style={[styles.body, { textAlign: align }]}>{t("installPageBody")}</Text>
+      <Text style={[styles.title, { textAlign: align }]}>{t(inApp ? "inAppTitle" : "installPageTitle")}</Text>
+      <Text style={[styles.body, { textAlign: align }]}>{t(inApp ? "inAppBody" : "installPageBody")}</Text>
       {way === "prompt" ? (
         <Button icon="download-outline" label={t("installButton")} onPress={() => void askToInstall().catch(() => undefined)} />
       ) : null}
@@ -62,7 +64,7 @@ export function InstallSteps() {
           <Text style={[styles.stepText, { textAlign: align }]}>{steps.length > 1 ? `${index + 1}. ${t(step.text)}` : t(step.text)}</Text>
         </View>
       ))}
-      {way === "in-app" || way === "leave" ? (
+      {inApp ? (
         <Button
           quiet={way === "leave"}
           icon={copied ? "checkmark" : "copy-outline"}

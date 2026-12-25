@@ -5,7 +5,7 @@ import helmet from "helmet";
 import type { Pool } from "pg";
 import { createAuth, type SignIn } from "./auth.js";
 import { findReports, readReport, reportsQuery } from "./reports.js";
-import { banBody, listBans, moderationState, removeBody, unbanBody, type Moderator } from "./moderation.js";
+import { banBody, flagBody, listBans, listFlags, moderationState, removeBody, unbanBody, type Moderator } from "./moderation.js";
 import { findMessages, messagesQuery, readMessage } from "./support.js";
 
 const publicDir = fileURLToPath(new URL("../public", import.meta.url));
@@ -88,6 +88,10 @@ export function createApp(options: { pool: Pool; moderator?: Moderator | null } 
     res.json({ bans: await listBans(pool), actions: moderator !== null });
   });
 
+  app.get("/api/flags", async (_req, res) => {
+    res.json({ flags: await listFlags(pool), actions: moderator !== null });
+  });
+
   // Every change goes to the table service. A body must be JSON, which another site's form cannot send.
   const actions = express.Router();
   actions.use(express.json({ limit: "4kb" }));
@@ -116,11 +120,16 @@ export function createApp(options: { pool: Pool; moderator?: Moderator | null } 
     if (!body.success) res.status(400).json({ error: "Invalid request" });
     else relay(res, await moderator!.unban(body.data.kind, body.data.value));
   });
+  actions.post("/flags", async (req, res) => {
+    const body = flagBody.safeParse(req.body);
+    if (!body.success) res.status(400).json({ error: "Invalid request" });
+    else relay(res, await moderator!.setFlag(body.data.name, body.data.on, String(res.locals.name)));
+  });
   app.use("/api", actions);
 
   app.use("/assets", express.static(publicDir, { index: false, cacheControl: false }));
   // The page reads its own address and shows that section's list, or the one report or message.
-  app.get(["/", "/reports/:id", "/support", "/support/:id", "/bans"], (req, res) => {
+  app.get(["/", "/reports/:id", "/support", "/support/:id", "/bans", "/features"], (req, res) => {
     res.sendFile(join(publicDir, auth.adminOf(req) ? "admin.html" : "sign-in.html"), { cacheControl: false });
   });
   app.use((_req, res) => {

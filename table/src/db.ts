@@ -80,6 +80,15 @@ export async function connectPostgres() {
       PRIMARY KEY (kind, value)
     )
   `);
+  // What an admin turns on and off on the admin site (flags.ts). updated_at stays empty until someone does.
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS flags (
+      name text PRIMARY KEY,
+      on_now boolean NOT NULL,
+      updated_by text,
+      updated_at timestamptz
+    )
+  `);
   // A host's sign-in on one device. Only a hash of the token is kept, so a copy of the database cannot sign anyone in.
   await pool.query(`
     CREATE TABLE IF NOT EXISTS host_sessions (

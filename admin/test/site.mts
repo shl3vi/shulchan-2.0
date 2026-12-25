@@ -65,6 +65,9 @@ export async function freshDatabase(name: string) {
       PRIMARY KEY (kind, value)
     )
   `);
+  // The switches, as table/src/flags.ts gives them their rows.
+  await writer.query("CREATE TABLE flags (name text PRIMARY KEY, on_now boolean NOT NULL, updated_by text, updated_at timestamptz)");
+  await writer.query("INSERT INTO flags (name, on_now) VALUES ('iphoneWebHost', true)");
   return { writer, url: url.toString() };
 }
 
@@ -120,6 +123,11 @@ export function fakeModerator(url: string) {
       calls.push(["unban", kind, value]);
       const removed = await writer.query("DELETE FROM bans WHERE kind = $1 AND value = lower($2)", [kind, value]);
       return { status: 200, body: { removed: Boolean(removed.rowCount) } };
+    },
+    async setFlag(name, on, by) {
+      calls.push(["flag", name, on, by]);
+      const changed = await writer.query("UPDATE flags SET on_now = $2, updated_by = $3, updated_at = now() WHERE name = $1", [name, on, by]);
+      return changed.rowCount ? { status: 200, body: { name, on } } : { status: 400, body: { error: "Invalid request" } };
     },
   };
   return { moderator, calls, end: () => writer.end() };

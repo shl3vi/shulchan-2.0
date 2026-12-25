@@ -1,22 +1,23 @@
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { isRtl, t } from "@/i18n";
-import { openCreateTable, useCanHost } from "@/pwa/install";
+import { openCreateTable, useCanHost, useInTab } from "@/pwa/install";
 
-/** Browser tab only, under an invite: tells a guest they can open a table too. The page it leads to asks to install. */
+/** Browser tab only, under an invite: tells a guest they can open a table too, by signing in or by installing first. */
 export function OwnTableCard() {
   const canHost = useCanHost();
-  if (canHost !== false) return null;
+  const inTab = useInTab();
+  if (!inTab || canHost === null) return null;
   const align = isRtl() ? "right" : "left";
   return (
     <View style={styles.card}>
       <Text style={[styles.title, { textAlign: align }]}>{t("installTitle")}</Text>
-      <Text style={[styles.body, { textAlign: align }]}>{t("installBody")}</Text>
+      <Text style={[styles.body, { textAlign: align }]}>{t(canHost ? "signInToCreate" : "installBody")}</Text>
       <Pressable
         style={({ pressed }) => [styles.button, pressed && styles.pressed]}
         onPress={openCreateTable}
         accessibilityRole="button"
       >
-        <Text style={styles.buttonText}>{t("installButton")}</Text>
+        <Text style={styles.buttonText}>{t(canHost ? "createTable" : "installButton")}</Text>
       </Pressable>
     </View>
   );
